@@ -11,7 +11,10 @@ _Updated 2026-12-23, on the Windows laptop._
 ## Now
 
 - Published: **0.1.5**. Next: **0.2.0**. Nothing is tagged.
-- Branch `phase-20-0.1.6`, pull request #3. The name predates the naming rule.
+- Pull request #3 is squash-merged into `main`. Its branch, `phase-20-0.1.6`, is
+  kept so the other laptop can switch to it, and has the same content. **Do not
+  commit to it**: start new work with `git switch main && git pull`, then a new
+  branch.
 - In it: every Phase 19 finding fixed except 37 and 39, a verified base image,
   events that record who asked, and viewer accounts.
 
@@ -31,4 +34,4 @@ None yet.
 
 ## Waiting for the maintainer
 
-- Merging #3, and when to release.
+- When to release 0.2.0.
