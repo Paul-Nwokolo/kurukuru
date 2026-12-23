@@ -1,3 +1,4 @@
+import { EventCaller } from './EventCaller'
 import { useId, useState } from 'react'
 import { Link } from './Link'
 import type { EventKind, InstanceEvent } from '../api/client'
@@ -93,6 +94,7 @@ function Row({ event }: { event: InstanceEvent }) {
           auto
         </span>
       )}
+      <EventCaller event={event} />
       {hasDetail && <span className="ml-2 text-xs text-text-subtle">{open ? '−' : '+'}</span>}
     </>
   )

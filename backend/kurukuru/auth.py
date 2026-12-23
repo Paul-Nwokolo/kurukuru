@@ -227,6 +227,8 @@ class Principal:
     via: str            # "session" | "token"
     session_id: str | None = None
     csrf_token: str | None = None
+    #: The API token's own name, for the event log. None for a session.
+    token_name: str | None = None
 
 
 def create_session(db: DbSession, user: User) -> tuple[Session, str]:
@@ -312,7 +314,7 @@ def _principal_from_token(db: DbSession, secret: str) -> Principal | None:
     row.last_used_at = _utcnow()
     db.add(row)
     db.commit()
-    return Principal(user=user, via="token")
+    return Principal(user=user, via="token", token_name=row.name)
 
 
 def resolve_principal(conn: HTTPConnection, db: DbSession) -> Principal | None:

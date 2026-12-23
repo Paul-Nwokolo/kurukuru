@@ -919,7 +919,7 @@ export type EventKind =
   | 'image_import'
   | 'auto_restarted'
 
-/** Who acted. There is no authentication, so this is never a person. */
+/** Which part of the system acted. The person, when there was one, is `username`. */
 export type EventActor = 'api' | 'reconciler' | 'system'
 
 export interface InstanceEvent {
@@ -930,6 +930,10 @@ export interface InstanceEvent {
   occurred_at: string
   kind: EventKind
   actor: EventActor
+  /** Whose request it was. Null when nobody asked, and on events before 0.1.6. */
+  username: string | null
+  via: 'session' | 'token' | null
+  token_name: string | null
   summary: string
   /** Longer text — an error's full message, or a reconciler diff. */
   detail: string | null

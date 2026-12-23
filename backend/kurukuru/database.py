@@ -164,6 +164,13 @@ _ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
         # derived one again.
         ("ssh_user", "VARCHAR"),
     ],
+    # Phase 20: who made the request. Null on every earlier row and on whatever
+    # no request asked for; history is not back-dated with a guess.
+    "instance_events": [
+        ("username", "VARCHAR"),
+        ("via", "VARCHAR(8)"),
+        ("token_name", "VARCHAR"),
+    ],
     "images": [("project_id", "VARCHAR")],
     "keypairs": [("project_id", "VARCHAR")],
     # Phase 15. A ticket carries the credential version it was minted under, so

@@ -972,15 +972,12 @@ class EventKind(str, Enum):
 
 
 class EventActor(str, Enum):
-    """Who did it — the only attribution possible without authentication.
+    """Which part of the system did it. The person, when there was one, is the
+    event's ``username``.
 
     API means a request came in and something acted on it. RECONCILER means
     nobody asked: the background pass found the hypervisor disagreeing with the
     database and corrected the record. SYSTEM is startup and maintenance work.
-
-    This is deliberately not a *user* field. There are no users, and a column
-    that could only ever say "admin" would imply an accountability this system
-    does not have.
     """
 
     API = "api"
@@ -1014,6 +1011,13 @@ class InstanceEvent(SQLModel, table=True):
     occurred_at: datetime = Field(default_factory=_utcnow, index=True)
     kind: EventKind = Field(index=True)
     actor: EventActor = Field(default=EventActor.API)
+    #: Whose request it was. A name and not a foreign key, for the reason
+    #: ``instance_id`` is not one: the record must outlive what it refers to.
+    #: Null when nobody asked, and on events from before 0.1.6.
+    username: str | None = Field(default=None)
+    #: ``session`` or ``token``, and which token.
+    via: str | None = Field(default=None, max_length=8)
+    token_name: str | None = Field(default=None)
     #: One line, already phrased for a human. The UI renders this verbatim.
     summary: str = Field(default="", max_length=500)
     #: Longer text or a JSON string — an error's full message, or what the
@@ -1031,6 +1035,9 @@ class InstanceEventRead(SQLModel):
     occurred_at: datetime
     kind: EventKind
     actor: EventActor
+    username: str | None
+    via: str | None
+    token_name: str | None
     summary: str
     detail: str | None
 

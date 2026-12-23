@@ -823,6 +823,9 @@ it might not have.
   "occurred_at": "2026-08-12T17:50:45.123456",
   "kind": "reconciled",
   "actor": "reconciler",
+  "username": null,
+  "via": null,
+  "token_name": null,
   "summary": "Corrected to Stopped (record said Running)",
   "detail": "status: Running -> Stopped\npid: 53444 -> none"
 }
@@ -833,9 +836,11 @@ it might not have.
 `terminated`, `force_terminated`, `errored`, `snapshot_created`,
 `snapshot_restored`, `snapshot_deleted`, `reconciled`, `image_import`.
 
-`actor` is `api`, `reconciler` or `system`. It is **not** a user field —
-there is no authentication, and a column that could only ever say "admin"
-would imply an accountability this system does not have. `reconciler` means
+`username` is the account whose request it was, `via` is `session` (the
+dashboard) or `token`, and `token_name` says which API token. All three are null
+when nobody asked, and on events recorded before 0.1.6.
+
+`actor` is `api`, `reconciler` or `system`: which part of the system acted. `reconciler` means
 nobody asked: the background pass found the hypervisor disagreeing with the
 record and corrected it.
 

@@ -318,12 +318,12 @@ kurukuru events --limit 200 --json
 ```
 
 ```
-   AGE  EVENT                                       ACTOR
+   AGE  EVENT                                       BY
 =   1m  Corrected to Stopped (record said Running)  reconciler
->   6m  Started                                     api
-#   6m  Stopped                                     api
-*  32m  Provisioned at 127.0.0.1:2200               api
-+  32m  Created from Ubuntu 24.04 LTS (cloud)       api
+>   6m  Started                                     owner
+#   6m  Stopped                                     owner (token: nightly)
+*  32m  Provisioned at 127.0.0.1:2200               owner
++  32m  Created from Ubuntu 24.04 LTS (cloud)       owner
 
 2026-08-12 17:50:45
   status: Running -> Stopped
@@ -332,7 +332,8 @@ kurukuru events --limit 200 --json
 
 The log records what the instance row cannot: every stop and start rather than
 the most recent one, every error rather than the last, and restores — which
-rewrite a disk and change no record anywhere else. `actor` is `reconciler` when
+rewrite a disk and change no record anywhere else. **BY** is the account that
+asked, and the API token if one was used. It is `reconciler` when
 nobody asked: the background pass found the hypervisor disagreeing with the
 record and corrected it.
 

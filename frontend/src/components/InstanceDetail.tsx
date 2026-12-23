@@ -1,3 +1,4 @@
+import { EventCaller } from './EventCaller'
 import { useState } from 'react'
 import {
   AlertCircle,
@@ -547,6 +548,7 @@ function Activity({ instanceId }: { instanceId: string }) {
                     auto
                   </span>
                 )}
+                <EventCaller event={event} />
                 {hasDetail && (
                   <span className="ml-2 text-xs text-text-subtle">{open ? '−' : '+'}</span>
                 )}

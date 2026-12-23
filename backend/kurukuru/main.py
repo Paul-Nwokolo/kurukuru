@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse
 from kurukuru.security import guard as security_guard
 from sqlmodel import Session
 
+from kurukuru.caller import CallerMiddleware
 from kurukuru.config import CONFIG_FILE, Settings, get_settings
 from kurukuru.database import get_session, init_db
 from kurukuru.engines import EngineRegistry, get_engine_registry
@@ -895,6 +896,9 @@ _dashboard_root = mount_dashboard(app, settings.dashboard_dir or None)
 # Registration order is reversed at runtime: the last one added is the outermost,
 # so TrustedHost goes last and rejects a rebound Host before anything else runs.
 app.add_middleware(SecurityHeadersMiddleware, dashboard_root=_dashboard_root)
+
+# Any position outside the router works; see kurukuru/caller.py.
+app.add_middleware(CallerMiddleware)
 
 # DNS rebinding is the attack this closes. An attacker's domain is made to
 # resolve to 127.0.0.1, so their page becomes *same-origin* with this server —

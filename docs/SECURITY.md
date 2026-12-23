@@ -188,9 +188,12 @@ can read the CLI token file, the SSH private key and the database. This is the
 same boundary POSIX `0600` gives, and it is not a flaw in the file permissions —
 it is what "same user" means.
 
-**No audit of who did what.** The event log records what happened, not which
-account did it. The `actor` field distinguishes API from reconciler, not person
-from person.
+**An audit trail, but not a tamper-proof one.** Since 0.1.6 the event log
+records which account asked for each thing it lists, and which API token was
+used. It covers instances, snapshots, volume attachments, port forwards and
+image imports; it does not cover signing in, or creating and revoking tokens.
+And it is a table in a database file that anyone with your OS account can edit,
+so it answers "what happened here", not "prove it".
 
 **No account lockout policy beyond a rate limit**, no password expiry, no MFA,
 no SSO.
@@ -237,13 +240,12 @@ framebuffer in the clear. Add the proxy's hostname to `KURUKURU_HOST`'s trusted
 names so the Host check accepts it.
 
 **The public internet is a different question, and the answer is no for now.**
-Not because loopback is sacred, but because two things this does not have are
-exactly the two you need before exposing a control plane: *roles*, so an
-account can be something other than a full administrator of every VM, and
-*audit by actor*, so the event log records which person did a thing rather than
-only that it happened. Until both exist there is no honest way to run this
-where strangers can reach it, and no configuration flag will substitute. That
-is a roadmap item, not a principle.
+Not because loopback is sacred, but because of something you need before
+exposing a control plane and this does not have: *roles*, so an account can be
+something other than a full administrator of every VM. (The other half, an
+event log that records who did a thing, arrived in 0.1.6.) Until roles exist
+there is no honest way to run this where strangers can reach it, and no
+configuration flag will substitute. That is a roadmap item, not a principle.
 
 If you bind the API elsewhere anyway, understand that you are exposing plain
 HTTP carrying credentials and VM framebuffers. At minimum:

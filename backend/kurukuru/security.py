@@ -20,7 +20,7 @@ from fastapi import Depends
 from starlette.requests import HTTPConnection
 from sqlmodel import Session as DbSession
 
-from kurukuru import auth
+from kurukuru import auth, caller
 from kurukuru.database import get_session
 from kurukuru.product import API_PREFIX
 
@@ -143,7 +143,9 @@ def guard(
         return
     if path in TICKET_ROUTES:
         return
-    conn.state.principal = auth.require_user(conn, db)
+    principal = auth.require_user(conn, db)
+    conn.state.principal = principal
+    caller.identify(principal.user.username, principal.via, principal.token_name)
 
 
 def current_principal(conn: HTTPConnection) -> auth.Principal:

@@ -544,3 +544,54 @@ def test_a_real_start_records_started_and_nothing_else(client):
 
     assert len(after) == before + 1
     assert after[0]["kind"] == "started"
+
+
+# --------------------------------------------------------------------------- #
+# Who asked (DECISIONS #84)
+# --------------------------------------------------------------------------- #
+def _by(event: dict) -> tuple:
+    return event["username"], event["via"], event["token_name"]
+
+
+def test_a_request_is_attributed_through_to_its_background_job(client):
+    """Provisioning finishes after the response has gone, on another thread.
+    Those are the events a plain context variable would leave anonymous."""
+    instance = _launch(client)
+    client.post(f"/instances/{instance['id']}/stop")
+
+    events = _events(client, instance["id"])
+    assert {"created", "provisioning_succeeded", "stopped"} <= set(_kinds(events))
+    assert {_by(e) for e in events} == {("owner", "token", "test-suite")}
+
+
+def test_two_tokens_of_one_account_are_told_apart(client):
+    instance = _launch(client)
+    other = client.post("/auth/tokens", json={"name": "nightly"})
+    assert other.status_code == 201, other.text
+    client.post(f"/instances/{instance['id']}/stop",
+                headers={"Authorization": f"Bearer {other.json()['token']}"})
+    client.post(f"/instances/{instance['id']}/start")
+
+    started, stopped = _events(client, instance["id"])[:2]
+    assert (stopped["kind"], stopped["token_name"]) == ("stopped", "nightly")
+    # And the next request is not still carrying the previous caller.
+    assert (started["kind"], started["token_name"]) == ("started", "test-suite")
+
+
+def test_a_correction_made_during_a_request_is_nobodys(client, monkeypatch):
+    """Refresh runs the reconciler inside a request. The person asked it to
+    look; they did not ask for what it changed."""
+    from kurukuru.caller import _caller, Caller
+
+    token = _caller.set(Caller("owner", "session"))
+    try:
+        record_event(EventKind.RECONCILED, "Corrected", actor=EventActor.RECONCILER)
+        record_event(EventKind.STARTED, "Started")
+    finally:
+        _caller.reset(token)
+    record_event(EventKind.STOPPED, "outside any request")
+
+    by_kind = {e["kind"]: _by(e) for e in _events(client)}
+    assert by_kind["reconciled"] == (None, None, None)
+    assert by_kind["started"] == ("owner", "session", None)
+    assert by_kind["stopped"] == (None, None, None)
