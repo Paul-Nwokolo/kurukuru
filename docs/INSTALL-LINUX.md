@@ -215,12 +215,12 @@ say yes it moves the directory to your desktop's trash (`gio trash`, or
 and prints the `rm -rf` for you to run when you are sure. Nothing is deleted.
 Database backups live inside that directory, so removing it removes them too.
 
-## Known issues in 0.1.5, fixed in 0.1.6
+## Known issues in 0.1.5, fixed in 0.2.0
 
 - **Starting a VM within a minute of stopping it can fail** with "in use by
   another process". Wait a minute and start it again; nothing is lost.
 - **Logging out with lingering off, or restarting your user manager, kills
-  running VMs outright.** Stop them first (`kurukuru stop <name>`). From 0.1.6
+  running VMs outright.** Stop them first (`kurukuru stop <name>`). From 0.2.0
   they are shut down cleanly instead, once `kurukuru service install` has been
   run again to update the service file; `kurukuru service status` tells you if
   that is still to do.

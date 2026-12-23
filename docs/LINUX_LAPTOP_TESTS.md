@@ -2,7 +2,7 @@
 
 The bare-metal Ubuntu machine from Phase 19 can answer things the Windows
 laptop cannot. This is the list for its next session, most valuable first. Items
-1 to 4 decide whether 0.1.6 can be released and whether Linux can be called
+1 to 4 decide whether 0.2.0 can be released and whether Linux can be called
 supported.
 
 **Which machine is for what**
@@ -16,7 +16,8 @@ supported.
 | Desktop audio (PipeWire) | no | **yes** |
 | Installer, SmartScreen, reserved ports | **yes** | no |
 
-Record results in PORTABILITY.md under a new Phase 20 heading. Keep the Phase 19
+Record results in PORTABILITY.md under a "0.2.0 on bare metal" heading, and the
+short version in [HANDOFF.md](HANDOFF.md). Keep the Phase 19
 habits: write down the prediction first, at least three runs each way, and
 evidence files under `/srv/kurukuru/logs/`.
 

@@ -15,6 +15,7 @@ Published on GitHub and PyPI as `kurukuru`.
 | `docs/DECISIONS.md` | **why** anything is the way it is, numbered. Search it before changing something that looks odd |
 | `docs/ROADMAP.md`, `CHANGELOG.md` | what is next; what is in the coming release |
 | `docs/PORTABILITY.md`, `docs/WINDOWS.md` | measured findings: Linux hosts; Windows guests |
+| `docs/HANDOFF.md` | where work stands right now, shared by both laptops. **Read it first; update it before you stop** |
 | `docs/LINUX_LAPTOP_TESTS.md` | what is waiting to be tested on the second machine |
 | `docs/RELEASING.md` | the release procedure. Follow it exactly |
 
@@ -45,4 +46,8 @@ CONTRIBUTING.md has the reasoning. In short:
   `test_the_cli_never_reaches_past_the_api` names.
 - Supported QEMU starts at 8.0. Check new arguments against that, not only
   against the version installed.
+- Branches are `fix/…`, `feat/…` or `docs/…`, one per change, merged by squash
+  after CI. No phase numbers. Finished work waits under `[Unreleased]`;
+  CONTRIBUTING says when a release is worth making.
+- This repository is public. Nothing personal goes in HANDOFF.md or anywhere else.
 - Releasing, tagging and publishing are the maintainer's to trigger.
