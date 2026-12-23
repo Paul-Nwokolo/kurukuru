@@ -57,6 +57,18 @@ def register(app: typer.Typer) -> None:
     app.command("events")(events)
 
 
+def _who(entry: dict) -> str:
+    """The person where one is known, else which part of the system it was.
+
+    ``.get`` throughout: a backend older than 0.2.0 sends no username.
+    """
+    if not entry.get("username"):
+        return entry.get("actor", "")
+    if entry.get("token_name"):
+        return f"{entry['username']} (token: {entry['token_name']})"
+    return str(entry["username"])
+
+
 def events(
     ctx: typer.Context,
     reference: Annotated[
@@ -110,14 +122,14 @@ def events(
     if instance_id is None:
         table.add_column("INSTANCE")
     table.add_column("EVENT")
-    table.add_column("ACTOR")
+    table.add_column("BY")
 
     for entry in entries:
         mark, style = _MARKS.get(entry["kind"], ("?", "white"))
         row = [f"[{style}]{mark}[/]", relative_age(entry.get("occurred_at"))]
         if instance_id is None:
             row.append(escape(entry.get("instance_name") or "—"))
-        row.extend([escape(entry.get("summary") or entry["kind"]), entry.get("actor", "")])
+        row.extend([escape(entry.get("summary") or entry["kind"]), escape(_who(entry))])
         table.add_row(*row)
 
     out.human(table)

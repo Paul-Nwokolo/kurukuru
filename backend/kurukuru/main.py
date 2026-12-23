@@ -24,12 +24,14 @@ from fastapi.responses import HTMLResponse
 from kurukuru.security import guard as security_guard
 from sqlmodel import Session
 
+from kurukuru.caller import CallerMiddleware
 from kurukuru.config import CONFIG_FILE, Settings, get_settings
 from kurukuru.database import get_session, init_db
 from kurukuru.engines import EngineRegistry, get_engine_registry
 from kurukuru.dashboard import mount_dashboard
 from kurukuru.security_headers import SecurityHeadersMiddleware
 from kurukuru.product import API_PREFIX, CLI_NAME
+from kurukuru.reboot_watchdog import host_can_hang
 
 logging.basicConfig(
     level=logging.INFO,
@@ -52,6 +54,10 @@ def _reconcile_once() -> None:
         reconcile_all(session, get_engine_registry())
 
 
+#: How soon after startup the first reconcile runs.
+_FIRST_RECONCILE_SECONDS = 2
+
+
 async def _reconcile_loop(interval: int) -> None:
     """Periodically fold hypervisor state back into the database.
 
@@ -61,12 +67,17 @@ async def _reconcile_loop(interval: int) -> None:
     permanently, and out-of-band changes (a VM stopped from the CLI) never
     showed up at all.
 
-    Sleeps *first* so startup stays fast, runs the blocking pass in a worker
+    The first pass comes seconds after startup, not a whole interval later: a
+    host reboot or a logout stops every VM while the backend is down, and until
+    a pass runs each one is still listed as Running (DECISIONS #82). It still
+    sleeps briefly first so startup stays fast, runs the blocking pass in a worker
     thread so the event loop keeps serving, and never lets an exception kill the
     loop — an engine being down must not end reconciliation for everything else.
     """
+    delay = min(interval, _FIRST_RECONCILE_SECONDS)
     while True:
-        await asyncio.sleep(interval)
+        await asyncio.sleep(delay)
+        delay = interval
         try:
             await asyncio.to_thread(_reconcile_once)
         except Exception:  # noqa: BLE001 - the loop must outlive any single pass
@@ -203,7 +214,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         )
 
     reboot_watchdog: asyncio.Task[None] | None = None
-    if settings.windows_reboot_watchdog_enabled:
+    if settings.windows_reboot_watchdog_enabled and host_can_hang():
         reboot_watchdog = asyncio.create_task(
             _reboot_watchdog_loop(settings.windows_reboot_watchdog_interval_seconds)
         )
@@ -885,6 +896,9 @@ _dashboard_root = mount_dashboard(app, settings.dashboard_dir or None)
 # Registration order is reversed at runtime: the last one added is the outermost,
 # so TrustedHost goes last and rejects a rebound Host before anything else runs.
 app.add_middleware(SecurityHeadersMiddleware, dashboard_root=_dashboard_root)
+
+# Any position outside the router works; see kurukuru/caller.py.
+app.add_middleware(CallerMiddleware)
 
 # DNS rebinding is the attack this closes. An attacker's domain is made to
 # resolve to 127.0.0.1, so their page becomes *same-origin* with this server —

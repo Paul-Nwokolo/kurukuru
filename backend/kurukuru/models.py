@@ -163,10 +163,10 @@ DEFAULT_PROJECT_NAME = "default"
 class Project(SQLModel, table=True):
     """A label for grouping resources. **Not** an isolation boundary.
 
-    This is organisation, not tenancy: there is no authentication, so there is
-    nothing to isolate *from*. Moving an instance between projects changes a
+    This is organisation, not tenancy: roles apply to the whole install, so a
+    project isolates nothing. Moving an instance between projects changes a
     column and nothing else — not its disk, not its ports, not who can reach
-    it. Anything that can reach the API can see and act on every project.
+    it. Every account can see every project.
 
     That is stated here, in the UI, in the API docs and in the delete
     confirmation, because a boundary users believe in but the system does not
@@ -972,15 +972,12 @@ class EventKind(str, Enum):
 
 
 class EventActor(str, Enum):
-    """Who did it — the only attribution possible without authentication.
+    """Which part of the system did it. The person, when there was one, is the
+    event's ``username``.
 
     API means a request came in and something acted on it. RECONCILER means
     nobody asked: the background pass found the hypervisor disagreeing with the
     database and corrected the record. SYSTEM is startup and maintenance work.
-
-    This is deliberately not a *user* field. There are no users, and a column
-    that could only ever say "admin" would imply an accountability this system
-    does not have.
     """
 
     API = "api"
@@ -1014,6 +1011,13 @@ class InstanceEvent(SQLModel, table=True):
     occurred_at: datetime = Field(default_factory=_utcnow, index=True)
     kind: EventKind = Field(index=True)
     actor: EventActor = Field(default=EventActor.API)
+    #: Whose request it was. A name and not a foreign key, for the reason
+    #: ``instance_id`` is not one: the record must outlive what it refers to.
+    #: Null when nobody asked, and on events from before 0.2.0.
+    username: str | None = Field(default=None)
+    #: ``session`` or ``token``, and which token.
+    via: str | None = Field(default=None, max_length=8)
+    token_name: str | None = Field(default=None)
     #: One line, already phrased for a human. The UI renders this verbatim.
     summary: str = Field(default="", max_length=500)
     #: Longer text or a JSON string — an error's full message, or what the
@@ -1031,6 +1035,9 @@ class InstanceEventRead(SQLModel):
     occurred_at: datetime
     kind: EventKind
     actor: EventActor
+    username: str | None
+    via: str | None
+    token_name: str | None
     summary: str
     detail: str | None
 
@@ -1349,6 +1356,8 @@ class InstanceRead(InstanceBase):
     image_id: str | None = None
     #: The user's own cloud-config, as supplied. Null when none was given.
     user_data: str | None = None
+    #: True when there is user-data and this caller may not read it.
+    user_data_hidden: bool = False
     project_id: str | None = None
     network_id: str | None = None
     guest_os: GuestOS = GuestOS.LINUX
@@ -1364,6 +1373,20 @@ class InstanceRead(InstanceBase):
     #: builds an ssh command out of it, and a null there is a command that
     #: cannot be pasted.
     ssh_user: str | None = None
+
+    @model_validator(mode="after")
+    def _hide_user_data_from_viewers(self) -> InstanceRead:
+        """User-data routinely holds passwords and join tokens.
+
+        Done on the schema, so every route that returns an instance is covered,
+        including one added later.
+        """
+        from kurukuru.caller import caller_is_read_only
+
+        if self.user_data and caller_is_read_only():
+            object.__setattr__(self, "user_data", None)
+            object.__setattr__(self, "user_data_hidden", True)
+        return self
 
     @model_validator(mode="after")
     def _default_ssh_user(self) -> InstanceRead:
@@ -1468,13 +1491,21 @@ class InstanceRead(InstanceBase):
 #: Comparing it is the whole mechanism; see :func:`kurukuru.auth.resolve_principal`.
 
 
-class User(SQLModel, table=True):
-    """One account. Every account is equal — this phase has no roles.
+class Role(str, Enum):
+    """What an account may do, over the whole install (DECISIONS #85)."""
 
-    ``is_owner`` marks the account created by the first-run flow. It confers no
-    extra permission today and exists so a later authorization phase has
-    something to attach one to, and so the reset procedure can name an account
-    that is guaranteed to exist.
+    ADMIN = "admin"
+    #: Sees everything except user-data, and changes nothing but its own
+    #: password and tokens.
+    VIEWER = "viewer"
+
+
+class User(SQLModel, table=True):
+    """One account.
+
+    ``is_owner`` marks the account created by the first-run flow. What it means
+    is that the account cannot be removed, so an install always has somebody
+    who can administer it. Permission comes from ``role``.
     """
 
     __tablename__ = "users"
@@ -1487,6 +1518,9 @@ class User(SQLModel, table=True):
     #: Bumped on every password change. See the note above this class.
     credential_version: int = Field(default=1)
     is_owner: bool = Field(default=False)
+    #: A :class:`Role` value, stored as text. Anything other than ``admin`` is
+    #: read-only, so a value this build does not know cannot grant anything.
+    role: str = Field(default=Role.ADMIN.value, max_length=8)
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
 
@@ -1616,7 +1650,22 @@ class UserRead(SQLModel):
     id: str
     username: str
     is_owner: bool
+    role: str
     created_at: datetime
+
+
+class UserCreate(SQLModel):
+    """Body for POST /auth/users. Only viewers can be added."""
+
+    username: str = Field(
+        min_length=1, max_length=64, schema_extra={"pattern": r"^[A-Za-z0-9._@-]+$"}
+    )
+    password: str = Field(min_length=1, max_length=256)
+
+    @field_validator("password")
+    @classmethod
+    def _check_password(cls, value: str) -> str:
+        return validate_password(value)
 
 
 class ApiTokenCreate(SQLModel):

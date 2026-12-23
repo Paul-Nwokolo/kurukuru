@@ -40,9 +40,9 @@ Not because these do not matter, but because they are properties of the design
 rather than defects in it. They are documented in
 [docs/SECURITY.md](docs/SECURITY.md), which is worth reading before reporting.
 
-- **Any authenticated user can do anything.** Authentication answers "who are
-  you"; there is no authorization layer, and every account is equal. Projects
-  organise resources without isolating them. Role separation is on the roadmap.
+- **An administrator can do anything, and a viewer can see nearly everything.**
+  A viewer changing something, opening a console or reading user-data *is* a
+  vulnerability. Projects organise resources without isolating them.
 - **Binding beyond loopback exposes everything.** `KURUKURU_HOST=0.0.0.0` puts
   the full API on your network on purpose. That is a supported configuration and
   a documented risk, not a vulnerability.

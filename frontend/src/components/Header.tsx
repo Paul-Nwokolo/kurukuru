@@ -149,6 +149,7 @@ export function Header({
         <div className="hidden h-4 w-px bg-border lg:block" aria-hidden />
         <ThemeToggle />
         <IconButton
+          writes
           icon={RefreshCw}
           title={
             refresh.isPending

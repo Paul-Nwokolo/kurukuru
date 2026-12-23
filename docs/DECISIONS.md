@@ -4126,6 +4126,8 @@ yet been observed here.
 
 ## 76. The port check refuses a port QEMU could bind: a shipped defect in 0.1.5, first for 0.1.6
 
+*Fixed: decision 80.*
+
 **This is a defect in a released version, not a Phase 19 finding.** It was
 found during the Phase 19 KVM scorecard, but nothing about it involves KVM.
 `engines/ports.py` and `QemuEngine.start_instance` are byte-identical between
@@ -4296,6 +4298,163 @@ in the same process. The watchdog never fired. QEMU refuses `-accel kvm` with
 from `KURUKURU_CONSOLE_TEST_PASSWORD` and is never echoed or logged, and the
 WebSocket ticket is redacted in `events.tsv`.
 
+## 80. The port probe mirrors QEMU's listeners, per platform
+
+**Closes decision 76.** `is_port_free` sets `SO_REUSEADDR` everywhere except
+Windows, because that is what QEMU's own listeners do.
+
+**Measured first**, with `tools/timewait_bind.py`, on both platforms:
+
+| Left on the port | Linux, plain probe | Linux, reusing probe | Windows, plain | Windows, reusing |
+|---|---|---|---|---|
+| TIME_WAIT from a reusing listener | refused | **allowed** | allowed | allowed |
+| TIME_WAIT from a plain listener | refused | refused | allowed | allowed |
+| Live plain listener | refused | refused | refused | refused |
+| Live reusing listener | refused | refused | refused | **allowed** |
+
+- **Windows never had the defect**, which answers what 76 left unmeasured. And
+  the last cell is why the same fix must not be applied there: the probe would
+  call a live port free.
+- **QMP and VNC were checked, not assumed**, as finding 27 required. On a real
+  QEMU 8.2.2 all three listeners left a TIME_WAIT that a reusing probe passed,
+  and a second QEMU then bound all three ports.
+
+**Live, end to end** (WSL2, TCG, a real Ubuntu guest, an SSH connection held
+across `stop`): with the old probe, `start` failed with "in use by another
+process"; with the new one, QEMU was up on the same port 6 s later with the
+TIME_WAITs still listed. The failing half was an accident, a mutant left in
+place, and is the better control for it.
+
+**Found on the way:** Windows refuses ports in its excluded ranges with
+`WSAEACCES`, and the engine called that "in use by another process" too.
+`serve` has told the two apart since it was written; now the engine does.
+
+## 81. VMs get a silent audio backend, spelled for QEMU 8.0
+
+QEMU's VNC server opens the host's default audio unless told otherwise
+(PORTABILITY finding 34). Measured on 8.2.2: a default launch loads the ALSA,
+OSS and PipeWire modules; with a `none` backend it loads none.
+
+**`-audio none`, which finding 34 suggested, is wrong here.** It worked in every
+Phase 19 trial because those ran 10.2 and 11.1. In QEMU 8.0 and 8.1 `-audio`
+requires a `model` and exits without one (`softmmu/vl.c`), and
+`qemu_version_min` is 8.0.0, so it would have stopped every launch on those.
+`-audiodev none,id=noaudio` with `-vnc …,audiodev=noaudio` does the same thing
+and is accepted throughout the range. Read from the 8.0 and 8.1 source; run on
+8.2.2 and 11.1.0.
+
+## 82. VMs are shut down when the user manager stops, and only then
+
+**Closes PORTABILITY findings 30 and 32**, whose damaging path is one this
+project tells users to take. `KillMode=process` (decision 71) keeps VMs alive
+across a restart; its cost was that at logout or reboot systemd ended them with
+SIGKILL.
+
+**Decision.** The unit's `ExecStop` runs on every stop and asks
+`systemctl --user is-system-running`. `stopping` means the manager itself is
+going, so every running VM is sent the ordinary ACPI shutdown, all at once.
+Any other answer, or none, leaves them alone.
+
+**Why not a second unit** ordered to stop last: it would not inherit the
+service's drop-ins, and so would look for VMs in the wrong store on exactly the
+installs finding 31 is about.
+
+**Time.** systemd allows `user@.service` 120 s. Guests get 75 s, the terminate
+after it takes up to 15, and the unit's limit is 100.
+
+**Measured** (WSL2, systemd 255, TCG, one Ubuntu guest):
+- `systemctl --user restart`: 0.4 s, same QEMU pid, "running VMs are left alone".
+- `systemctl --user exit`: systemd waited 53 s, the guest's console ends in
+  `reboot: Power down`, `qemu-img check` clean.
+
+**Limits.**
+- Not measured through a real logout or reboot, nor under KVM. That is item 1 in
+  [the second laptop's list](LINUX_LAPTOP_TESTS.md).
+- **An existing install needs `kurukuru service install` again.** `service
+  status` warns when the unit is the old one.
+- If the service was already stopped when you log out, nothing runs this.
+- WSL gives the user manager 5 s, not 120, when it shuts a distribution down.
+
+**Also:** the first reconcile now runs 2 s after startup rather than 30, since
+every VM stopped this way was still listed as Running until it did.
+
+## 83. The base image is verified against Canonical's signature, fail closed
+
+**ROADMAP item 3, taking the third of its three options.** `SHA256SUMS` is
+checked against `SHA256SUMS.gpg` with Canonical's key, then the image against
+the list.
+
+- **The keys come from Ubuntu's `ubuntu-keyring` package**, not the image
+  server. A test recomputes each fingerprint.
+- **The RSA check is written out, about 150 lines, instead of adding a
+  dependency.** Windows hosts have no GnuPG, and a cryptography package is a
+  compiled dependency for one public-key operation on public data. The known
+  way to get this wrong is lenient padding parsing, so the expected block is
+  built and compared whole. The accepting test uses Canonical's real signature,
+  which `gpgv` also accepted.
+- **The list is checked before the 600 MB download**, and once more on a
+  mismatch, because `current/` can be republished mid-download.
+- **Fail closed.** If Canonical rotates to a key we do not carry, first launches
+  stop until a release. The second key in the keyring is bundled, the error
+  offers importing an image by hand, and
+  `KURUKURU_QEMU_BASE_IMAGE_VERIFY=false` exists.
+- **Only `cloud-images.ubuntu.com` is verified.** A mirror set by hand is used
+  with a logged warning. An image already on disk is not rechecked.
+
+Verified live: the real 579.7 MiB image, downloaded and matched on 2026-12-23.
+
+## 84. Events record the caller
+
+**The audit half of ROADMAP item 2.** `InstanceEvent` gains `username`, `via`
+and `token_name`. The model's docstring said a user column would "imply an
+accountability this system does not have", which was true before Phase 15 gave
+it accounts.
+
+- **The guard states the caller once per request** and `record_event` reads it,
+  so a new call site cannot forget. It goes through a mutable holder set by
+  middleware: the guard runs on a copy of the context, and background jobs on
+  another.
+- **Reconciler corrections are nobody's**, even when a person pressed Refresh.
+- **The token is named**, because with one account it is the useful half: it
+  tells a script from its owner.
+- **Old events stay null.** Not covered: sign-ins and token changes, which are
+  not instance events. docs/SECURITY.md says so.
+
+## 85. Two roles: the owner, and viewers who can look and not change
+
+**Chosen by the maintainer on 2026-12-23**, from the recommendation in ROADMAP:
+a read-only viewer, over the whole install.
+
+- **Enforced once, in `security.guard`, and closed by default.** A viewer's
+  request is refused unless it is a read or is listed in `VIEWER_WRITES`.
+  `test_roles.py` walks every registered route, so a new write cannot be missed.
+- **No console.** It is keyboard and mouse inside the VM, not a picture of it.
+- **User-data is withheld on the response schema**, so any route returning an
+  instance is covered. The API says it is hidden rather than showing none.
+- **An unknown role is read-only**, so a database written by a newer version
+  cannot create an administrator here. The reverse is not fixable: 0.1.5 ignores
+  the column, so downgrading promotes viewers. docs/SECURITY.md says so.
+- **A token has its account's role.** Narrower tokens for the owner were left out;
+  a viewer account's token does that job.
+- **Only viewers can be added, and the owner cannot be removed.** No second
+  administrator until somebody needs one.
+- **Accounts live on the API**, not host-only like `auth init`: the caller is
+  already an administrator, and what it can create has less power than it does.
+- The dashboard hides what a viewer cannot do (`writes` on `Button`). That is
+  presentation; the guard is the rule.
+
+Three breaks in `prove_defences.py` show the tests fail without it.
+
+## 86. Fewer releases, and one branch per change
+
+**Six releases in 38 days (0.1.0 to 0.1.5)**, several of them repairing the
+packaging of the one before. The maintainer asked for fewer. The rules are in
+[CONTRIBUTING, "Versions, branches and commits"](../CONTRIBUTING.md#versions-branches-and-commits).
+
+**The planned 0.1.6 is 0.2.0.** It adds roles, attributed events and a
+verified base image, which SemVer calls a minor release. Entries above that say
+"0.1.6" were written before this and mean the same release.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on
@@ -4310,8 +4469,8 @@ WebSocket ticket is redacted in `events.tsv`.
   55) on the way through. Windows Server has not completed an install; the only
   Server 2025 media on hand is confirmed dead on two hosts. Windows 11 is
   impossible on a Windows host at all: no TPM emulation.
-- **No authorization.** Authentication exists (decisions 45-48); roles and
-  project isolation do not. Every account is a full administrator.
+- **No project isolation.** Roles are the owner and read-only viewers, over the
+  whole install (decision 85).
 - **No transport encryption.** Plain HTTP, so anything beyond loopback needs
   a TLS-terminating proxy in front of it. See docs/SECURITY.md.
 - **SQLite, single writer.** Fine now; a multi-process deployment would need

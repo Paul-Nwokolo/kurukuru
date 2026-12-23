@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from starlette.requests import HTTPConnection
 from sqlmodel import Session as DbSession
 
-from kurukuru import auth
+from kurukuru import auth, caller
 from kurukuru.database import get_session
 from kurukuru.product import API_PREFIX
 
@@ -79,6 +79,30 @@ PUBLIC_ROUTES: dict[str, str] = {
 TICKET_ROUTES: dict[str, str] = {
     "/instances/{instance_id}/console": "authenticated by console ticket on connect",
 }
+
+
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+#: The only writes a viewer may make, each on its own account. Everything else
+#: that is not a read is refused, so a route added next year is closed to
+#: viewers until somebody lists it here.
+VIEWER_WRITES: dict[tuple[str, str], str] = {
+    ("POST", "/auth/logout"): "ends its own session",
+    ("POST", "/auth/password"): "changes its own password",
+    ("POST", "/auth/tokens"): "the token acts as the viewer, so it is read-only too",
+    ("DELETE", "/auth/tokens/{token_id}"): "only its own; the route checks",
+}
+
+#: Reads a viewer may not make.
+ADMIN_READS: dict[str, str] = {
+    "/auth/users": "who else has an account is the administrator's business",
+}
+
+
+def viewer_may(method: str, path: str) -> bool:
+    if method in _SAFE_METHODS:
+        return path not in ADMIN_READS
+    return (method, path) in VIEWER_WRITES
 
 
 def route_path(conn: HTTPConnection) -> str:
@@ -143,7 +167,18 @@ def guard(
         return
     if path in TICKET_ROUTES:
         return
-    conn.state.principal = auth.require_user(conn, db)
+    principal = auth.require_user(conn, db)
+    conn.state.principal = principal
+    caller.identify(
+        principal.user.username, principal.via, principal.token_name,
+        read_only=not principal.can_write,
+    )
+    if not principal.can_write and not viewer_may(conn.scope["method"], path):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"'{principal.user.username}' is a viewer: it can look, not change "
+                   "anything. Ask the owner of this install.",
+        )
 
 
 def current_principal(conn: HTTPConnection) -> auth.Principal:

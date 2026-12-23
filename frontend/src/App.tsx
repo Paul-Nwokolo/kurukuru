@@ -16,6 +16,7 @@ import { InstanceDetail } from './components/InstanceDetail'
 import { VIEWS, instanceIdFromPath, usePath, viewFromPath } from './lib/router'
 import { useIsDesktop } from './lib/breakpoint'
 import { Button } from './ui/Button'
+import { Alert } from './ui/Feedback'
 import { Checkbox } from './ui/Field'
 import { LaunchModal } from './components/LaunchModal'
 import { useInstances } from './hooks/queries'
@@ -64,7 +65,7 @@ export default function App() {
   }, [navOpen])
 
   // `?console=<id>` opens straight into that instance's console. This is the
-  // deep link `iaas console <name>` hands to the browser: the CLI knows the id
+  // deep link `kurukuru console <name>` hands to the browser: the CLI knows the id
   // but has no VNC client of its own, so it delegates to the dashboard rather
   // than growing one. The parameter is consumed once — cleared from the URL as
   // soon as it is honoured — so closing the modal and reloading doesn't fight
@@ -73,10 +74,15 @@ export default function App() {
     new URLSearchParams(window.location.search).get('console'),
   )
 
+  // An id that matched nothing. Said out loud, because the alternative is an
+  // instance list with no console and no reason why.
+  const [missingConsoleId, setMissingConsoleId] = useState<string | null>(null)
+
   useEffect(() => {
     if (!pendingConsoleId || !instances) return
     const target = instances.find((i) => i.id === pendingConsoleId)
     if (target) setConsoleTarget(target)
+    else setMissingConsoleId(pendingConsoleId)
     // Cleared whether or not it matched: an id that isn't in the list (already
     // terminated, or from another backend) will never match on a later render
     // either, and leaving it set would retry forever.
@@ -116,6 +122,18 @@ export default function App() {
         {/* Keyed on the view so a tab change replays the entrance — it marks
             "this is different content" without delaying it. */}
         <main key={detailId ?? view} className="animate-view flex-1 overflow-y-auto px-6 py-6">
+          {missingConsoleId && (
+            <Alert tone="transitional" className="mb-4">
+              <div className="flex items-start justify-between gap-4">
+                <span>
+                  That console link points at an instance that isn’t here:{' '}
+                  <code className="break-all">{missingConsoleId}</code>. It may have been
+                  terminated, or belong to another install.
+                </span>
+                <Button onClick={() => setMissingConsoleId(null)}>Dismiss</Button>
+              </div>
+            </Alert>
+          )}
           {detailId ? (
             <InstanceDetail instanceId={detailId} />
           ) : view === 'instances' ? (
@@ -128,7 +146,7 @@ export default function App() {
                   label="Show terminated"
                 />
 
-                <Button intent="primary" icon={Plus} onClick={() => setLaunchOpen(true)}>
+                <Button writes intent="primary" icon={Plus} onClick={() => setLaunchOpen(true)}>
                   Launch Instance
                 </Button>
               </div>

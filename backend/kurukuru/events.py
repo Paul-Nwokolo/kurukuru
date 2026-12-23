@@ -35,6 +35,7 @@ from datetime import datetime, timedelta
 
 from sqlmodel import Session, delete, select
 
+from kurukuru.caller import current_caller
 from kurukuru.database import engine as db_engine
 from kurukuru.models import EventActor, EventKind, Instance, InstanceEvent, _utcnow
 
@@ -69,6 +70,9 @@ def record_event(
     try:
         if detail is not None and len(detail) > _MAX_DETAIL_CHARS:
             detail = detail[:_MAX_DETAIL_CHARS] + "\n... (truncated)"
+        # Only what the API did on request belongs to whoever asked. Pressing
+        # Refresh runs the reconciler, but the correction is still its own.
+        caller = current_caller() if actor is EventActor.API else None
         with Session(db_engine) as session:
             session.add(
                 InstanceEvent(
@@ -76,6 +80,9 @@ def record_event(
                     instance_name=instance_name or "",
                     kind=kind,
                     actor=actor,
+                    username=caller.username if caller else None,
+                    via=caller.via if caller else None,
+                    token_name=caller.token_name if caller else None,
                     summary=summary[:500],
                     detail=detail,
                 )

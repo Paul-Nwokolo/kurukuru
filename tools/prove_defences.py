@@ -138,9 +138,10 @@ BREAKS: tuple[Break, ...] = (
         "guard-skips-images", "the auth guard lets /images through",
         ("tests/test_auth_coverage.py::test_every_route_is_closed_or_deliberately_public",),
         file="kurukuru/security.py",
-        old="    conn.state.principal = auth.require_user(conn, db)",
-        new="    conn.state.principal = None if path.startswith('/images') "
-            "else auth.require_user(conn, db)",
+        old="    principal = auth.require_user(conn, db)",
+        new="    if path.startswith('/images'):\n"
+            "        return\n"
+            "    principal = auth.require_user(conn, db)",
         # Only some cases of the parametrized coverage test can fail here —
         # the /images ones — so this break is judged on "at least one".
         extra_args=("--any-case",),
@@ -160,6 +161,30 @@ BREAKS: tuple[Break, ...] = (
         file="kurukuru/auth.py",
         old='if principal.via == "session" and method in _UNSAFE_METHODS:',
         new='if False and principal.via == "session" and method in _UNSAFE_METHODS:',
+    ),
+    Break(
+        "viewer-writes", "a viewer's writes are not refused",
+        ("tests/test_roles.py::test_a_viewer_is_refused_every_write_not_listed",
+         "tests/test_roles.py::test_a_viewers_token_is_a_viewer_too"),
+        file="kurukuru/security.py",
+        old="    if not principal.can_write and not viewer_may(",
+        new="    if False and not viewer_may(",
+        # The cases for the listed exceptions pass either way.
+        extra_args=("--any-case",),
+    ),
+    Break(
+        "unknown-role-writes", "a role this build does not know may write",
+        ("tests/test_roles.py::test_an_unknown_role_is_read_only",),
+        file="kurukuru/auth.py",
+        old="return self.user.role == Role.ADMIN.value",
+        new="return self.user.role != Role.VIEWER.value",
+    ),
+    Break(
+        "viewer-reads-user-data", "user-data is sent to viewers",
+        ("tests/test_roles.py::test_user_data_is_hidden_from_a_viewer_and_said_to_be",),
+        file="kurukuru/models.py",
+        old="if self.user_data and caller_is_read_only():",
+        new="if False and caller_is_read_only():",
     ),
     Break(
         "spa-swallows-api-404", "an unknown /api path is served the dashboard",

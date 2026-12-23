@@ -1640,6 +1640,40 @@ def test_init_refuses_when_an_account_already_exists(auth_cli):
     assert "already has an account" in result.output
 
 
+def _store_name() -> str:
+    from kurukuru.cli import host_admin
+
+    return host_admin.store_path()
+
+
+def test_reset_password_names_the_store_it_changed(auth_cli):
+    """PORTABILITY finding 31: "Password reset for owner" was true, of a
+    database the running service was not using, and nothing said which."""
+    interactive, prompt = _interactive(["another-long-password"] * 2)
+    with interactive, prompt:
+        result = auth_cli("auth", "reset-password")
+
+    assert result.exit_code == 0
+    # Rich may wrap a long path anywhere, so compare without whitespace.
+    assert "".join(_store_name().split()) in "".join(result.output.split())
+
+
+@pytest.mark.parametrize("command", ["init", "reset-password"])
+def test_account_commands_refuse_a_store_the_service_does_not_use(auth_cli, monkeypatch, command):
+    from kurukuru.cli import host_admin
+
+    monkeypatch.setattr(host_admin, "service_store_mismatch", lambda: "/srv/kurukuru/state")
+    changed = []
+    monkeypatch.setattr(host_admin, "reset_password", lambda *a: changed.append(a))
+    monkeypatch.setattr(host_admin, "create_owner", lambda *a: changed.append(a))
+
+    result = auth_cli("auth", command)
+
+    assert result.exit_code == ExitCode.CONFLICT
+    assert "KURUKURU_STATE_DIR=/srv/kurukuru/state" in " ".join(result.output.split())
+    assert changed == []
+
+
 def test_the_cli_and_the_backend_agree_on_the_token_path(monkeypatch):
     """The one value duplicated across the CLI/backend boundary.
 
@@ -1785,3 +1819,18 @@ def test_doctor_on_a_windows_host_gives_no_linux_advice(cli, monkeypatch):
     assert "Windows Hypervisor Platform" in out
     for linux in ("/dev/kvm", "apt install", "systemd", "On Linux", "on Linux"):
         assert linux not in out, linux
+
+
+def test_a_viewer_is_added_listed_and_removed(auth_cli):
+    interactive, prompt = _interactive(["test-password-1234"])
+    with interactive, prompt:
+        auth_cli("auth", "login")
+        added = auth_cli("auth", "user", "add", "guest")
+    assert added.exit_code == 0, added.output
+
+    listed = auth_cli("auth", "user", "ls").output
+    assert "guest" in listed and "viewer" in listed
+
+    assert auth_cli("auth", "user", "rm", "guest", "--yes").exit_code == 0
+    assert "guest" not in auth_cli("auth", "user", "ls").output
+    assert auth_cli("auth", "user", "rm", "guest", "--yes").exit_code == ExitCode.NOT_FOUND

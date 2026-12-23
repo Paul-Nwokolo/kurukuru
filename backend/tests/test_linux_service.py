@@ -128,3 +128,107 @@ def test_no_systemctl_is_reported_as_no_systemd(env):
 
     with pytest.raises(svc.ServiceError, match="does not run systemd"):
         svc.systemctl("daemon-reload", runner=missing)
+
+
+# --------------------------------------------------------------------------- #
+# VMs at user-manager teardown (PORTABILITY findings 30 and 32)
+# --------------------------------------------------------------------------- #
+def _says(state: str):
+    def run(command, **kwargs):
+        assert command == ["systemctl", "--user", "is-system-running"]
+        # systemctl exits non-zero for every state but "running".
+        return subprocess.CompletedProcess(command, 0 if state == "running" else 1,
+                                           stdout=f"{state}\n", stderr="")
+    return run
+
+
+class FakeEngine:
+    def __init__(self, statuses: dict[str, str], fails: tuple[str, ...] = ()):
+        from kurukuru.engines.base import InstanceInfo
+        from kurukuru.models import InstanceStatus
+
+        self.fails = fails
+        self.stopped: list[str] = []
+        self.infos = {
+            name: InstanceInfo(name=name, status=InstanceStatus(status), ip_address=None, exists=True)
+            for name, status in statuses.items()
+        }
+
+    def list_instances(self):
+        return self.infos
+
+    def stop_instance(self, name):
+        if name in self.fails:
+            raise RuntimeError("no monitor")
+        self.stopped.append(name)
+
+
+@pytest.mark.parametrize("state", ["running", "degraded", "starting", "offline", "unknown", ""])
+def test_an_ordinary_stop_leaves_vms_alone(state):
+    """`kurukuru restart` and every upgrade stop the unit. If that powered VMs
+    off, KillMode=process would be protecting nothing."""
+    def no_engine():
+        raise AssertionError("the engine must not even be built")
+
+    assert svc.stop_vms_if_manager_is_stopping(
+        runner=_says(state), engine_factory=no_engine) is None
+
+
+def test_no_answer_from_systemd_counts_as_an_ordinary_stop():
+    def absent(command, **kwargs):
+        raise FileNotFoundError("systemctl")
+
+    def hangs(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, 30)
+
+    assert svc.manager_is_stopping(runner=absent) is False
+    assert svc.manager_is_stopping(runner=hangs) is False
+
+
+def test_teardown_shuts_down_every_running_vm_and_only_those():
+    engine = FakeEngine({"web": "Running", "db": "Running", "old": "Stopped"}, fails=("db",))
+    stopped = svc.stop_vms_if_manager_is_stopping(
+        runner=_says("stopping"), engine_factory=lambda: engine)
+
+    assert engine.stopped == ["web"]
+    assert stopped == ["web"], "a VM that could not be stopped is not claimed as stopped"
+
+
+def test_the_unit_calls_the_teardown_and_leaves_it_time():
+    unit = svc.render_unit("/home/ada/.local/bin/kurukuru")
+    assert "\nExecStop=/home/ada/.local/bin/kurukuru service stop-vms-at-teardown\n" in unit
+    assert f"\nTimeoutStopSec={svc.UNIT_STOP_TIMEOUT_SECONDS}\n" in unit
+    # ACPI grace, then _force_off's terminate (5 s) and wait (10 s), inside the
+    # unit's limit; and that inside the 120 s systemd gives user@.service.
+    assert svc.TEARDOWN_ACPI_SECONDS + 15 < svc.UNIT_STOP_TIMEOUT_SECONDS < 120
+
+
+def test_the_command_the_unit_names_exists():
+    from typer.testing import CliRunner
+
+    from kurukuru.cli.main import app
+
+    result = CliRunner().invoke(app, ["service", "stop-vms-at-teardown", "--help"])
+    assert result.exit_code == 0
+
+
+def test_status_recognises_a_unit_from_before_the_teardown(env):
+    plan = svc.install("/opt/kk/bin/kurukuru", environ=env, runner=FakeSystemctl())
+    assert svc.status(environ=env, runner=FakeSystemctl())["stops_vms_at_teardown"] is True
+
+    old = "\n".join(l for l in plan.content.splitlines() if not l.startswith("ExecStop"))
+    plan.unit_path.write_text(old, encoding="utf-8")
+    assert svc.status(environ=env, runner=FakeSystemctl())["stops_vms_at_teardown"] is False
+
+
+@pytest.mark.parametrize("shown, expected", [
+    ("KURUKURU_STATE_DIR=/srv/kurukuru/state OTHER=1", "/srv/kurukuru/state"),
+    ('"KURUKURU_STATE_DIR=/srv/my state"', "/srv/my state"),
+    ("OTHER=1", None),
+    ("", None),
+])
+def test_the_services_own_state_dir_is_read_from_systemd(shown, expected):
+    def run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 0, stdout=shown + "\n", stderr="")
+
+    assert svc.unit_state_dir(runner=run) == expected

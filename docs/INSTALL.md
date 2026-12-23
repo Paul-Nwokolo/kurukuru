@@ -272,6 +272,6 @@ See [WINDOWS.md](WINDOWS.md).
   [WINDOWS.md](WINDOWS.md) for the evidence and [DECISIONS.md](DECISIONS.md).
 - **No TLS.** Plain HTTP on loopback. Anything beyond this machine needs a
   TLS-terminating proxy in front of it.
-- **No roles.** Every account is a full administrator.
+- **Two roles only.** The owner, and viewers who can look but not change.
 - **One host.** There is no clustering and no remote hypervisor.
 - **Unsigned.** See the SmartScreen note above.

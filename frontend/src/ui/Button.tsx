@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
+import { useCanWrite } from '../lib/access'
 
 /**
  * The one button.
@@ -26,6 +27,8 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'cla
   loading?: boolean
   /** Rendered before the label at the right size for the button. */
   icon?: typeof Loader2
+  /** This button changes something, so a viewer does not see it. */
+  writes?: boolean
   children?: ReactNode
   className?: string
 }
@@ -64,8 +67,11 @@ export function Button({
   className = '',
   disabled,
   type = 'button',
+  writes = false,
   ...rest
 }: ButtonProps) {
+  const canWrite = useCanWrite()
+  if (writes && !canWrite) return null
   const Glyph = loading ? Loader2 : Icon
   return (
     <button
@@ -102,8 +108,11 @@ export function IconButton({
   intent = 'ghost',
   size = 'md',
   className = '',
+  writes = false,
   ...rest
 }: Omit<ButtonProps, 'children' | 'icon'> & { icon: typeof Loader2; title: string }) {
+  const canWrite = useCanWrite()
+  if (writes && !canWrite) return null
   const box = size === 'sm' ? 'h-7 w-7' : 'h-8 w-8'
   return (
     <button

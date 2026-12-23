@@ -4,7 +4,7 @@ Everything in this project was written and validated on Windows 11. This is the
 record of where that shows: every place the code assumed its host, what the
 assumption would have done on Linux, and what was changed.
 
-**Status: Parts A and B complete; Phase 18 packaging built; the [Phase 19 KVM scorecard](#phase-19--the-kvm-scorecard-on-bare-metal) ran on bare metal, all eight questions answered, with findings 30–39 open for 0.1.6; Linux still not claimed as working.** Part A was a static audit on the Windows
+**Status: Parts A and B complete; Phase 18 packaging built; the [Phase 19 KVM scorecard](#phase-19--the-kvm-scorecard-on-bare-metal) ran on bare metal, all eight questions answered, with findings 27, 28, 30–36 and 38 since fixed for 0.2.0 (Phase 20, DECISIONS #80–82); Linux still not claimed as working.** Part A was a static audit on the Windows
 dev machine; Part B ran the whole thing on Ubuntu 24.04. Both are recorded
 here — Part A's findings first, then [what the live run
 found](#part-b--live-validation-on-linux), which includes three defects the
@@ -1261,7 +1261,7 @@ end from a real browser, through the ticketed WebSocket, on KVM.
 ### Found by running
 
 27. **Start refuses a free port after a stop: a TIME_WAIT false positive** —
-    **breaks** — *shipped in 0.1.5; DECISIONS #76; first item for 0.1.6, not fixed in Phase 19*. `is_port_free` binds *without*
+    **breaks** — *shipped in 0.1.5 (DECISIONS #76); **fixed for 0.2.0, DECISIONS #80***. `is_port_free` binds *without*
     `SO_REUSEADDR`. On Linux, a TCP connection that was open on a VM's forwarded
     port when QEMU exited leaves a `TIME_WAIT` socket whose local port is that
     forward, for 60 s. A plain bind then fails with `EADDRINUSE`, so `start`
@@ -1291,7 +1291,7 @@ end from a real browser, through the ticketed WebSocket, on KVM.
     an `SO_REUSEADDR` probe gets through only when the listener also set
     `SO_REUSEADDR`, which QEMU's does on POSIX. So the proposed fix holds for
     QEMU on Linux, and it relies on that listener option.
-28. **`launch --accel` help lists "auto, whpx or tcg"** — cosmetic — *open*.
+28. **`launch --accel` help lists "auto, whpx or tcg"** — cosmetic — *fixed for 0.2.0*.
     The API has accepted `kvm` (and `hvf`) since finding 9; the CLI help never
     learnt it.
 29. **`doctor` named the group as the reason KVM worked** — ~~cosmetic~~
@@ -1311,8 +1311,7 @@ was re-graded rather than given a second number. Evidence files are under
 Phase 19.
 
 30. **Stopping `kurukuru.service` does not stop its VMs, so the next thing to
-    end them is the user manager, by SIGKILL** — **degrades** — *open,
-    blocks 0.1.6*.
+    end them is the user manager, by SIGKILL** — **degrades** — *fixed for 0.2.0, DECISIONS #82*.
     - **Each stop of the unit** logged `Unit process N (qemu-system-x86)
       remains running after unit stopped` (`f30-f31-journal.txt`). That is
       `KillMode=process` (`backend/kurukuru/linux_service.py:77`, DECISIONS
@@ -1331,7 +1330,7 @@ Phase 19.
       running svc.
     - **No step of either path warns that running VMs will be killed.**
 31. **Account commands act on whichever store `$KURUKURU_STATE_DIR` names, and
-    report success without naming it** — **degrades** — *open, blocks 0.1.6*.
+    report success without naming it** — **degrades** — *fixed for 0.2.0: both commands name the store, and refuse one the service does not use*.
     - `auth init` and `auth reset-password` open the database the CLI's own
       settings resolve (`backend/kurukuru/cli/host_admin.py:39-58`), and print
       "Created the owner account …" or "Password reset for …" with no path
@@ -1351,7 +1350,7 @@ Phase 19.
       created by the CLI at 23:13:49 on 18 Oct and left as the proof. Do not
       delete it while 31 is open.
 32. **On user-manager teardown a guest dies by SIGKILL, never by ACPI** —
-    **degrades** — *open, blocks 0.1.6 together with 30*.
+    **degrades** — *fixed for 0.2.0, DECISIONS #82*.
     - The project has a stop that does ACPI then force: `system_powerdown`,
       90 s, then SIGTERM (`kk-q4-journal.txt`, and DECISIONS #57).
     - The teardown path never reaches it. The backend's own shutdown leaves
@@ -1359,7 +1358,7 @@ Phase 19.
     - Q5's one `qemu-img check` after a SIGKILL was clean, but that was an
       idle guest.
 33. **Restart reports completion from process liveness, not readiness** —
-    **degrades** — *open*.
+    **degrades** — *fixed for 0.2.0: the log says which of the two was observed*.
     - With no SSH to wait for, `start_instance` times the restart to QMP
       answering (`backend/kurukuru/engines/qemu.py:1209-1214`). So a Windows
       guest logs `restarted in 1.0s` on every restart (`kk-q4-journal.txt`,
@@ -1368,7 +1367,7 @@ Phase 19.
       returned (`q4/20261019T230936-…-product-restart/summary.json`).
     - The same class as 29: a stand-in reported as the fact.
 34. **Every VM attaches to the logged-in desktop's PipeWire and session
-    D-Bus** — **degrades** — *open*.
+    D-Bus** — **degrades** — *fixed for 0.2.0, DECISIONS #81, but **not** with the `-audio none` suggested below*.
     - QEMU is launched with no audio setting. Measured on svc's running QEMU
       (`f6-svc-audio-attachment.txt`): no `-audio` argument,
       `audio-pipewire.so` mapped, and established connections to
@@ -1392,7 +1391,7 @@ Phase 19.
       started every time. That records what the binary
       accepts. Whether it detaches a product VM is the confirmation above.
 35. **`qemu-process.log` is appended across QEMU processes with no
-    timestamps or process markers** — **degrades** (diagnosis) — *open*.
+    timestamps or process markers** — **degrades** (diagnosis) — *fixed for 0.2.0*.
     - It is opened `ab` per spawn (`backend/kurukuru/engines/process.py:86`).
     - svc's log holds two broken-pipe lines. One was already there at arm
       A's baseline (23:27:44, `q5-A-baseline.txt`: "lines: 1"), and one was
@@ -1400,7 +1399,7 @@ Phase 19.
       wrote the first, or when. That is why finding 34's line went
       unattributed for a day.
 36. **A console deep link to an unknown instance fails silently** —
-    **cosmetic** — *open*.
+    **cosmetic** — *fixed for 0.2.0*.
     - `?console=<id>` is cleared whether or not it matched
       (`frontend/src/App.tsx:76-87`; the comment at 80-82 explains why). The
       user sees the instance list and no message.
@@ -1422,7 +1421,7 @@ Phase 19.
       "remains running" line. The composition holds only if the restart
       chosen is the user manager's, which is 30's path.
 38. **The Windows reboot watchdog runs on Linux/KVM, where it has nothing to
-    catch** — **cosmetic** today (it did not fire once in Q4) — *open*.
+    catch** — **cosmetic** today (it did not fire once in Q4) — *fixed for 0.2.0*.
     - `windows_reboot_watchdog_enabled` defaults to true
       (`backend/kurukuru/config.py:519`), and its start has no host or
       accelerator gate (`main.py:206`). The startup line appears on this host

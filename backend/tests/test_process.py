@@ -165,17 +165,53 @@ def test_terminating_a_dead_pid_does_nothing():
 # --------------------------------------------------------------------------- #
 # Spawning
 # --------------------------------------------------------------------------- #
+def _child_lines(log: Path) -> list[str]:
+    """What the child wrote, without Kurukuru's own marker lines."""
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    return [line for line in lines if line.strip() and not line.startswith("--- ")]
+
+
+def test_each_process_in_the_log_is_dated_and_named(tmp_path: Path):
+    """QEMU's lines carry no time and no pid, so a second run's output was
+    indistinguishable from the first's (PORTABILITY finding 35). Real children:
+    parent and child write through one inherited handle, and the ordering and
+    non-overwriting of that is the OS's behaviour, not ours."""
+    import re
+    import time
+
+    log = tmp_path / "child.log"
+    pids = []
+    for word in ("one", "two"):
+        pids.append(spawn_detached(
+            [sys.executable, "-c", f"print('out-' + '{word}')"], log_path=log))
+        for _ in range(100):
+            if f"out-{word}" in "".join(_child_lines(log)):
+                break
+            time.sleep(0.1)
+
+    lines = log.read_text(encoding="utf-8").splitlines()
+    assert _child_lines(log) == ["out-one", "out-two"]
+    starts = [i for i, line in enumerate(lines)
+              if re.match(r"--- \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ kurukuru: starting ", line)]
+    assert len(starts) == 2 and starts[0] == 0
+    assert starts[0] < lines.index("out-one") < starts[1] < lines.index("out-two")
+    for pid in pids:
+        assert sum(line.endswith(f"kurukuru: pid {pid}") for line in lines) == 1
+
+
 def test_spawn_detached_runs_the_child_and_captures_its_output(tmp_path: Path):
     """A real child, on whichever platform is running the suite."""
     log = tmp_path / "logs" / "child.log"
     pid = spawn_detached(
-        [sys.executable, "-c", "print('hello from the child')"], log_path=log
+        # Split, so the text can only come from the child: the log's own header
+        # quotes the command line.
+        [sys.executable, "-c", "print('hello from' + ' the child')"], log_path=log
     )
     assert pid > 0
 
     # The child writes and exits; give it a moment on a loaded machine.
     for _ in range(50):
-        if log.exists() and b"hello" in log.read_bytes():
+        if log.exists() and b"hello from the child" in log.read_bytes():
             break
         __import__("time").sleep(0.1)
     assert b"hello from the child" in log.read_bytes()
@@ -208,10 +244,10 @@ def test_spawned_child_leads_its_own_session(tmp_path: Path):
         log_path=log,
     )
     for _ in range(50):
-        if log.exists() and log.read_bytes().strip():
+        if log.exists() and _child_lines(log):
             break
         __import__("time").sleep(0.1)
-    session_id = int(log.read_bytes().split()[0])
+    session_id = int(_child_lines(log)[0])
     assert session_id == pid          # the child is its own session leader
     assert session_id != os.getsid(0)  # and not in ours
     subprocess.run(["kill", "-9", str(pid)], check=False)

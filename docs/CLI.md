@@ -87,9 +87,8 @@ api_url = "http://127.0.0.1:7842"
 dashboard_url = "http://127.0.0.1:5173"   # only used by `kurukuru console`
 ```
 
-There is no authentication anywhere in this project yet, so pointing the CLI at
-a remote host means pointing it at an unauthenticated control plane. See the
-security note in the [README](../README.md#project-status).
+The API is plain HTTP, so pointing the CLI at another host sends your token
+across the network in the clear. See [SECURITY.md](SECURITY.md).
 
 When the API cannot be reached, the CLI says which URL it tried and what to do
 about it, and exits 3:
@@ -265,6 +264,19 @@ URL and any console caveat first. `--print` prints the URL without opening a
 browser. A terminal VNC client is out of scope; the framebuffer arrives over a
 WebSocket the browser already knows how to render.
 
+### Accounts
+
+```bash
+kurukuru auth user add guest    # prompts for its first password
+kurukuru auth user ls
+kurukuru auth user rm guest     # signed out everywhere at once
+```
+
+A viewer can look at everything and change nothing. They sign in with
+`kurukuru auth login -u guest`; `kurukuru auth reset-password -u guest`, run on the
+host, sets a new password. For a script that only needs to read, give it a
+viewer's token.
+
 ### Projects
 
 ```bash
@@ -293,7 +305,7 @@ Unscoped means every project — what `ls` did before projects existed. A scopin
 flag that defaulted to narrow would hide instances from a script that never
 asked to be scoped.
 
-**Projects group; they do not isolate.** There is no authentication, so
+**Projects group; they do not isolate.** No permission depends on a project, so
 `--project` filters what you see and nothing else. Instance names are unique
 across all projects, and the 409 says which project holds the name:
 
@@ -318,12 +330,12 @@ kurukuru events --limit 200 --json
 ```
 
 ```
-   AGE  EVENT                                       ACTOR
+   AGE  EVENT                                       BY
 =   1m  Corrected to Stopped (record said Running)  reconciler
->   6m  Started                                     api
-#   6m  Stopped                                     api
-*  32m  Provisioned at 127.0.0.1:2200               api
-+  32m  Created from Ubuntu 24.04 LTS (cloud)       api
+>   6m  Started                                     owner
+#   6m  Stopped                                     owner (token: nightly)
+*  32m  Provisioned at 127.0.0.1:2200               owner
++  32m  Created from Ubuntu 24.04 LTS (cloud)       owner
 
 2026-08-12 17:50:45
   status: Running -> Stopped
@@ -332,7 +344,8 @@ kurukuru events --limit 200 --json
 
 The log records what the instance row cannot: every stop and start rather than
 the most recent one, every error rather than the last, and restores — which
-rewrite a disk and change no record anywhere else. `actor` is `reconciler` when
+rewrite a disk and change no record anywhere else. **BY** is the account that
+asked, and the API token if one was used. It is `reconciler` when
 nobody asked: the background pass found the hypervisor disagreeing with the
 record and corrected it.
 
@@ -494,9 +507,8 @@ kurukuru completion bash
 `serve` runs uvicorn in the foreground from the backend's own directory, so the
 database and `.env` resolve the same way wherever you launch it from. It is a
 convenience wrapper, not a process manager: no daemonising, no PID file. Ctrl-C
-stops it. It binds `127.0.0.1` by default — the API has no authentication, so
-binding a LAN interface publishes unauthenticated control of every VM on the
-host. Installing the backend as a service comes later.
+stops it. It binds `127.0.0.1` by default. The API is plain HTTP, so on a LAN interface
+passwords and tokens cross the network in the clear. Installing the backend as a service comes later.
 
 `restart` is for installed builds, where the backend runs as a logon task and
 there is no terminal to Ctrl-C. Settings are read once at startup, so this is

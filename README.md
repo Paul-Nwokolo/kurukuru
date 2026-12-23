@@ -107,8 +107,8 @@ Read this before you rely on it.
 - **No transport encryption.** Plain HTTP on loopback. Beyond this machine,
   credentials and VM framebuffers would cross the wire in the clear — put a
   TLS-terminating proxy in front of it. See [docs/SECURITY.md](docs/SECURITY.md).
-- **No roles.** There is authentication on every route, but every account is a
-  full administrator. Projects organise resources; they do not isolate them.
+- **Two roles only.** The owner controls everything; a viewer sees everything and
+  changes nothing. Projects organise resources; they do not isolate them.
 - **One host.** No clustering, no remote hypervisors.
 - **SQLite, single writer.** Right for one machine, not for a shared service.
 - **Unsigned installer.** See [Code signing](#code-signing) below — on a clean
@@ -213,7 +213,7 @@ is in [docs/PORTABILITY.md](docs/PORTABILITY.md).
   every error rather than the most recent, restores (which change no row at
   all), and corrections the reconciler made on its own.
 
-Not built: authorization and roles, multi-host, golden-image capture from a running VM,
+Not built: per-project permissions, multi-host, golden-image capture from a running VM,
 bridged and host-only networking (both need elevation or a component this
 project does not ship — see DECISIONS #24), live resize, UEFI boot (the
 mechanism is measured and the design settled — see DECISIONS #42 — but nothing
@@ -539,10 +539,8 @@ Early, and honest about it. It runs real VMs and has been used to do real work.
 The short version is under [Honest limitations](#honest-limitations); in full:
 
 - **Single host.** No clustering, no remote hypervisors.
-- **No authorization.** There *is* authentication — every route requires it —
-  but every account is equal. Projects organise resources without isolating
-  them, and a second account is a second full administrator, not a restricted
-  user.
+- **Two roles only.** The owner controls everything; a viewer sees everything and
+  changes nothing. Projects organise resources without isolating them.
 - **No transport encryption.** Plain HTTP: on loopback that is fine, and beyond
   it means credentials and VM framebuffers cross the wire in the clear. Put a
   reverse proxy in front of it and terminate TLS there. See

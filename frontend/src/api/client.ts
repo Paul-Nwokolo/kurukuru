@@ -171,6 +171,7 @@ export interface User {
   id: string
   username: string
   is_owner: boolean
+  role: string
   created_at: string
 }
 
@@ -289,6 +290,21 @@ export async function revokeApiToken(id: string): Promise<ApiTokenRow> {
   return data
 }
 
+export async function getUsers(): Promise<User[]> {
+  const { data } = await http.get<User[]>('/auth/users')
+  return data
+}
+
+/** Adds a viewer: the only kind of account the backend will add. */
+export async function addViewer(username: string, password: string): Promise<User> {
+  const { data } = await http.post<User>('/auth/users', { username, password })
+  return data
+}
+
+export async function removeUser(id: string): Promise<void> {
+  await http.delete(`/auth/users/${id}`)
+}
+
 /** A single-use permit to open one instance's console. */
 export async function createConsoleTicket(instanceId: string): Promise<string> {
   const { data } = await http.post<{ ticket: string; expires_at: string }>(
@@ -376,6 +392,8 @@ export interface Instance {
   ssh_enabled: boolean | null
   /** The user's own cloud-config as supplied at launch, if any. */
   user_data: string | null
+  /** There is user-data, and this account may not read it. */
+  user_data_hidden: boolean
 }
 
 export interface EngineInfo {
@@ -919,7 +937,7 @@ export type EventKind =
   | 'image_import'
   | 'auto_restarted'
 
-/** Who acted. There is no authentication, so this is never a person. */
+/** Which part of the system acted. The person, when there was one, is `username`. */
 export type EventActor = 'api' | 'reconciler' | 'system'
 
 export interface InstanceEvent {
@@ -930,6 +948,10 @@ export interface InstanceEvent {
   occurred_at: string
   kind: EventKind
   actor: EventActor
+  /** Whose request it was. Null when nobody asked, and on events before 0.2.0. */
+  username: string | null
+  via: 'session' | 'token' | null
+  token_name: string | null
   summary: string
   /** Longer text — an error's full message, or a reconciler diff. */
   detail: string | null

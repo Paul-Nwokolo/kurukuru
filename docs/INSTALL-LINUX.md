@@ -121,6 +121,8 @@ manager survives your logout and keeps the old groups — restart it too:
 sudo systemctl restart user@$(id -u).service
 ```
 
+That stops your running VMs too, so stop them first.
+
 `doctor` tells "not in the group" apart from "in the group, but this process
 started before that", because running `usermod` again is the wrong fix for the
 second.
@@ -213,26 +215,15 @@ say yes it moves the directory to your desktop's trash (`gio trash`, or
 and prints the `rm -rf` for you to run when you are sure. Nothing is deleted.
 Database backups live inside that directory, so removing it removes them too.
 
-## Known issues
+## Known issues in 0.1.5, fixed in 0.2.0
 
-- **Starting a VM again within about a minute of stopping it can fail, and
-  put it in `Error`.** This affects every instance, because each has an SSH
-  port forward. If a connection was open on one of its ports when it stopped
-  (an SSH session, or a `kurukuru ssh` that had just finished), Linux keeps
-  that port reserved for up to 60 seconds. Kurukuru's port check reads that as
-  "in use by another process" and refuses the start, though QEMU itself could
-  bind the port. Nothing is lost: the VM's disk is untouched, and within 30
-  seconds the backend corrects `Error` back to `Stopped`. **Wait a minute and
-  `kurukuru start` it again.** It is a defect in 0.1.5, to be fixed in 0.1.6
-  (DECISIONS #76).
-- **Restarting or stopping your user manager kills running VMs outright.** That
-  includes the `sudo systemctl restart user@$(id -u).service` advised above
-  for lingering users after `usermod`, and logging out with lingering off. The
-  backend stops without stopping its VMs, so systemd then kills each QEMU
-  with SIGKILL, with no ACPI shutdown for the guest. Measured in Phase 19, both
-  ways. **Stop your VMs first** (`kurukuru stop <name>`). A plain `kurukuru
-  restart` is not affected. It is recorded as PORTABILITY findings 30 and 32,
-  for 0.1.6 (DECISIONS #77).
+- **Starting a VM within a minute of stopping it can fail** with "in use by
+  another process". Wait a minute and start it again; nothing is lost.
+- **Logging out with lingering off, or restarting your user manager, kills
+  running VMs outright.** Stop them first (`kurukuru stop <name>`). From 0.2.0
+  they are shut down cleanly instead, once `kurukuru service install` has been
+  run again to update the service file; `kurukuru service status` tells you if
+  that is still to do.
 
 ## What has and has not been verified
 

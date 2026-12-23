@@ -25,51 +25,16 @@ Starlette 1.x is no longer a security item. If it is ever taken, take it for
 its own reasons, and expect it to be the major upgrade this section used to
 describe.
 
-### 2. Roles, and audit by actor
+### 2. ~~Roles~~ — a read-only viewer, done
 
-Not for their own sake: they are the two things standing between this and being
-runnable anywhere other than loopback. Today every account is a full
-administrator of every VM, and the event log records that a thing happened
-rather than who did it. Until both exist there is no honest way to expose this
-beyond a reverse proxy on a trusted network, which is what SECURITY.md says.
+With an event log that records who asked ([DECISIONS #84, #85](DECISIONS.md)).
+Not done, and waiting for somebody to need it: a second administrator, and
+permissions per project.
 
----
+### 3. ~~Verify the base image against Ubuntu's published checksum~~ — done
 
-### 3. Verify the base image against Ubuntu's published checksum
-
-`fetch_into_store` already takes an `expected_sha256` and refuses the download
-when it does not match. Nothing passes one for the default base image, so the
-600 MB qcow2 every first launch pulls from
-
-    https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
-
-is trusted on TLS alone. TLS authenticates the host and protects the bytes in
-flight; it says nothing about whether the file on that host is the one that was
-tested, and `current/` is a rolling path whose contents change as Canonical
-republishes.
-
-Canonical publishes `SHA256SUMS` and `SHA256SUMS.gpg` beside the image, so the
-fix is small in code and mostly a decision about *which* checksum to trust:
-
-- Pinning a literal in `config.py` means the value is reviewed with the commit,
-  and breaks the moment `current/` is republished. Correct, and it turns a
-  routine upstream refresh into a broken first launch for everyone until a
-  release ships. That failure mode is worse than the risk it closes, so a
-  pinned literal alone is not the answer.
-- Fetching `SHA256SUMS` at download time and matching the entry follows the
-  rolling path without going stale, but the checksum then comes from the same
-  host and the same TLS session as the image, so it detects corruption and a
-  bad mirror rather than a compromised origin.
-- Verifying `SHA256SUMS.gpg` against Canonical's signing key is the version
-  that actually closes the origin case, and costs a bundled public key plus a
-  signature check.
-
-The third is the right one; the second is worth having on the way if the third
-slips. Not today's work because the honest severity is low for the threat model
-this tool has — a single-user desktop pulling from a Canonical host over TLS —
-and because getting it wrong breaks every new install rather than degrading
-quietly. It is written down here because the parameter already exists and is
-unused, which is exactly the kind of gap that stays open for years by default.
+Against Canonical's signature, the strongest of the options considered here
+([DECISIONS #83](DECISIONS.md)).
 
 ### 4. An install path for a machine with no Python
 
@@ -105,34 +70,11 @@ plain sentence — "typically under 150 MB while idle" — turns a number that
 needs expertise into one that does not.
 
 Worth measuring before writing, so the figure is a fact rather than a guess.
-### 6. Narrow the Linux/KVM open questions on CI's nested KVM — its own phase
 
-**Proposed, not started.** Phase 18 found that GitHub's Ubuntu runners expose
-`/dev/kvm` (`doctor` on the runner reported it, owned by the `kvm` group, with
-the runner user outside it). That is nested virtualization inside a cloud VM:
-it is **not bare metal**, and nothing run there may be recorded as settling a
-Linux question. What it can do is narrow the eight open questions in
-PORTABILITY's Phase 18 section cheaply and repeatably, before anyone spends a
-bare-metal session on them.
+### 6. ~~Narrow the Linux/KVM open questions on CI's nested KVM~~ — overtaken
 
-Scope, if taken:
-
-- A separate workflow (or a job behind `workflow_dispatch` only), never in the
-  per-push `verify` run — it boots real VMs, takes minutes, and depends on a
-  runner feature GitHub can change.
-- Put the runner user in the `kvm` group (or a udev rule), install the
-  distribution's QEMU, install the wheel with pipx, and run the Linux scorecard:
-  `launch web --wait && ssh web whoami`, stop, start, terminate.
-- Record per run: boot time, `-cpu host` accepted or not, a QMP `screendump` of
-  the cloud image on `std` with a framebuffer colour count, and whether a
-  `system_reset` hangs (alternating runs, decision 40).
-- Every result is written up as **"observed on nested KVM (GitHub runner)"**,
-  next to the open question it narrows, which stays open until bare metal.
-
-Out of scope for that phase: changing any default on the strength of a nested
-result — the display default, the reboot watchdog's platform gate, `-cpu host`.
-Those wait for bare metal, the way the WHPX display conclusion should have
-waited and did not.
+Phase 19 answered all eight on bare metal instead. What still needs that
+machine is in [LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md).
 
 ## Considered, not scheduled
 

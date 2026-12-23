@@ -34,6 +34,7 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 logger = logging.getLogger("kurukuru.qemu.process")
@@ -64,6 +65,11 @@ class ProcessError(Exception):
     """A VM process could not be spawned or signalled."""
 
 
+def _log_marker(text: str) -> bytes:
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return f"--- {stamp} kurukuru: {text}\n".encode("utf-8", errors="replace")
+
+
 def spawn_detached(cmd: list[str], *, log_path: Path, cwd: Path | None = None) -> int:
     """Start ``cmd`` fully detached from this process and return its pid.
 
@@ -83,7 +89,12 @@ def spawn_detached(cmd: list[str], *, log_path: Path, cwd: Path | None = None) -
     logger.info("Spawning detached: %s", " ".join(cmd))
     try:
         # Append: a restarted VM adds to its history rather than erasing it.
+        # Each process gets a header, because QEMU's own lines carry neither a
+        # time nor a pid and nothing else says which process wrote one.
+        # Flushed before the spawn so the child's output follows it.
         with log_path.open("ab") as log_file:
+            log_file.write(_log_marker(f"starting {' '.join(cmd)}"))
+            log_file.flush()
             proc = subprocess.Popen(  # noqa: S603 - list form, never shell=True
                 cmd,
                 stdin=subprocess.DEVNULL,
@@ -93,6 +104,13 @@ def spawn_detached(cmd: list[str], *, log_path: Path, cwd: Path | None = None) -
                 cwd=str(cwd) if cwd else None,
                 **kwargs,
             )
+            try:
+                log_file.write(_log_marker(f"pid {proc.pid}"))
+                log_file.flush()
+            except OSError as exc:
+                # The process is up. Losing its pid from a log must not make
+                # the caller think it is not.
+                logger.warning("Could not note pid %d in %s: %s", proc.pid, log_path, exc)
     except FileNotFoundError as exc:
         raise ProcessError(f"Binary not found: {cmd[0]}") from exc
     except OSError as exc:

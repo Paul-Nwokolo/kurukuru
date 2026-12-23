@@ -5,7 +5,7 @@
 Backend (from `backend/`, with the venv active):
 
 ```bash
-pytest -q                          # whole suite, ~14s
+pytest -q                          # whole suite, 2-5 minutes
 pytest tests/test_qemu_engine.py   # one module
 pytest -q -k capacity              # by keyword
 ```
@@ -485,17 +485,35 @@ Once you are satisfied, delete the `.broken` files. Not before.
    [`docs/DECISIONS.md`](docs/DECISIONS.md) when you make a call worth
    remembering.
 
-## Version control
+## Versions, branches and commits
 
-Git was initialised late — phases 1 through 12 and the post-review fixes landed
-as a single first commit, because there was no repository to put them in while
-they were being written. That is the one thing about this history that cannot be
-fixed, and it is the reason for the rule below.
+**A release is something a user should bother upgrading for.** Finished work
+collects under `[Unreleased]` in the changelog until there is one.
 
-**Commit at the end of each phase.** Not at the end of the project. A phase is
-the natural unit here: it has a brief, it ends with both suites green and a live
-verification, and that is exactly the state worth being able to return to. A
-phase that is not committed is a phase that exists only on one disk.
+| | When |
+|---|---|
+| `0.x.0` | New features. Every few weeks at most |
+| `0.x.y` | Only to fix the version people have now, when it cannot wait: it will not install, it loses data, or it has a security hole |
+| `1.0.0` | When the API and the database format are promised to stay compatible |
+
+- **The number is chosen at release time**, by what is under `[Unreleased]`.
+  Until then `VERSION` stays at the last release.
+- **A packaging mistake never costs a number.** The TestPyPI rehearsal finds it
+  first; see [docs/RELEASING.md](docs/RELEASING.md).
+
+**One branch per change, named for it:** `fix/port-in-use`, `feat/viewer-role`,
+`docs/install`. Not for a phase or a version. Open a pull request, wait for
+`verify` to pass, **squash-merge**, delete the branch. `main` then has one commit
+per finished change and can always be released. Push daily: work that is on
+one disk is work that can be lost.
+
+**A commit title says what changed for whoever uses it**, in the imperative and
+under about 70 characters. The body says why, and what was checked. Nothing
+needs a "WIP" commit on `main`.
+
+**Work on two machines** goes through GitHub.
+[docs/HANDOFF.md](docs/HANDOFF.md) says where things stand; update it before you
+stop, in the same push.
 
 **Never commit a `.env` or a database file.** Both are ignored, and the ignore
 rules are not the interesting part — the reasoning is:

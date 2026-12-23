@@ -34,6 +34,7 @@ from kurukuru.engines.ports import (
     allocate_port,
     is_port_free,
     wait_for_port_free,
+    why_unavailable,
 )
 from kurukuru.engines.qemu import (
     HOST_IP,
@@ -103,13 +104,26 @@ def test_launch_command_wires_ports_and_devices(eng, settings):
     assert value_after("-device") == "virtio-net-pci,netdev=n0"
     assert value_after("-qmp") == f"tcp:{HOST_IP}:4400,server,nowait"
     # -vnc takes a *display* number, not a port: 5901 -> :1
-    assert value_after("-vnc") == f"{HOST_IP}:1"
+    assert value_after("-vnc") == f"{HOST_IP}:1,audiodev=noaudio"
     assert value_after("-display") == "none"
     assert value_after("-serial").startswith("file:")
 
     drives = [cmd[i + 1] for i, a in enumerate(cmd) if a == "-drive"]
     assert any(d.endswith("if=virtio,format=qcow2") and "disk.qcow2" in d for d in drives)
     assert any("seed.iso" in d and "media=cdrom" in d for d in drives)
+
+
+def test_no_vm_opens_the_hosts_audio(eng):
+    """QEMU's VNC server opens the host's default audio backend unless it is
+    given one, which tied headless VMs to the desktop's PipeWire (PORTABILITY
+    finding 34). The backend named has to exist and be the silent one, and
+    `-audio none` must not come back: QEMU 8.0 and 8.1 exit on it."""
+    for guest_os in ("linux", "windows"):
+        cmd = eng.build_launch_command("web", _runtime(guest_os=guest_os))
+        backend = cmd[cmd.index("-audiodev") + 1]
+        assert backend == "none,id=noaudio"
+        assert cmd[cmd.index("-vnc") + 1].endswith(",audiodev=noaudio")
+        assert "-audio" not in cmd
 
 
 def test_vnc_and_qmp_are_bound_to_loopback_only(eng):
@@ -707,6 +721,99 @@ def test_allocate_port_exhausted_range_raises():
 def test_allocate_port_rejects_an_inverted_range():
     with pytest.raises(PortAllocationError):
         allocate_port(2300, 2200)
+
+
+# --------------------------------------------------------------------------- #
+# is_port_free against real sockets — DECISIONS #76 and #80
+#
+# All three cases, because each alone passes against a wrong probe: "says free
+# after a TIME_WAIT" is also true of a probe that ignores listeners entirely.
+# --------------------------------------------------------------------------- #
+def _leave_time_wait(*, listener_reuses_address: bool) -> int:
+    import socket
+
+    with socket.socket() as listener:
+        if listener_reuses_address:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind((HOST_IP, 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        with socket.create_connection((HOST_IP, port), timeout=5) as client:
+            server, _ = listener.accept()
+            server.close()  # the VM's side first, as when QEMU exits
+            assert client.recv(1) == b""
+    return port
+
+
+def test_a_port_a_stopped_vm_left_in_time_wait_is_free():
+    """The defect shipped in 0.1.5: an SSH session open across a stop made the
+    next start fail with "in use by another process" for up to 60 seconds."""
+    port = _leave_time_wait(listener_reuses_address=True)  # as QEMU's does on POSIX
+    assert is_port_free(port) is True
+
+
+@pytest.mark.posix
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows never refuses a TIME_WAIT")
+def test_a_time_wait_from_a_plain_listener_is_still_taken():
+    """Linux lets a bind past only if both sockets reuse addresses. QEMU's bind
+    would be refused here, so "free" would be the wrong answer."""
+    port = _leave_time_wait(listener_reuses_address=False)
+    assert is_port_free(port) is False
+
+
+@pytest.mark.parametrize("reuses", [True, False])
+def test_a_live_listener_is_never_free(reuses):
+    """With the reusing listener this is the Windows trap: SO_REUSEADDR on the
+    probe would bind straight over a live port there and call it free."""
+    import socket
+
+    with socket.socket() as held:
+        if reuses:
+            held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        held.bind((HOST_IP, 0))
+        held.listen(1)
+        assert is_port_free(held.getsockname()[1]) is False
+
+
+class _ReservedSocket:
+    """A bind refused the way Windows refuses one in an excluded port range.
+    Faked because which ranges exist changes at every reboot."""
+
+    def __init__(self, *args): ...
+    def __enter__(self): return self
+    def __exit__(self, *args): ...
+    def setsockopt(self, *args): ...
+
+    def bind(self, address):
+        exc = PermissionError(13, "forbidden by its access permissions")
+        exc.winerror = 10013
+        raise exc
+
+
+def test_a_port_windows_reserved_is_not_blamed_on_a_process(monkeypatch):
+    """Found live: 11 consecutive ports refused with nothing listening on any.
+    The ranges move at reboot, so a VM's pinned port can land in one."""
+    from kurukuru.engines import ports
+
+    monkeypatch.setattr(ports.socket, "socket", _ReservedSocket)
+    assert is_port_free(22300) is False
+    reason = why_unavailable(22300)
+    assert "reserved by Windows" in reason and "excludedportrange" in reason
+    with pytest.raises(PortAllocationError, match=r"2 reserved by Windows"):
+        allocate_port(22300, 22302, reserved={22301})
+
+
+def test_a_port_a_process_holds_is_still_called_in_use():
+    import socket
+
+    with socket.socket() as held:
+        held.bind((HOST_IP, 0))
+        held.listen(1)
+        port = held.getsockname()[1]
+        assert why_unavailable(port) == "in use by another process"
+        with pytest.raises(PortAllocationError) as caught:
+            allocate_port(port, port)
+        assert "Windows" not in str(caught.value)
 
 
 # --------------------------------------------------------------------------- #

@@ -1,4 +1,4 @@
-"""Authentication: who are you. Not authorization — every account is equal.
+"""Authentication: who are you. What you may do is decided in ``security.guard``.
 
 Three credentials reach this module, and they are deliberately not
 interchangeable:
@@ -54,7 +54,7 @@ from kurukuru.database import get_session
 #: CLI has to send it and may not import this module. Imported here so that
 #: ``auth.CSRF_HEADER`` keeps working for every existing call site.
 from kurukuru.product import CSRF_HEADER
-from kurukuru.models import ApiToken, ConsoleTicket, Session, User
+from kurukuru.models import ApiToken, ConsoleTicket, Role, Session, User
 
 logger = logging.getLogger("kurukuru.auth")
 
@@ -227,6 +227,13 @@ class Principal:
     via: str            # "session" | "token"
     session_id: str | None = None
     csrf_token: str | None = None
+    #: The API token's own name, for the event log. None for a session.
+    token_name: str | None = None
+
+    @property
+    def can_write(self) -> bool:
+        """Only a known administrator. An unrecognised role is read-only."""
+        return self.user.role == Role.ADMIN.value
 
 
 def create_session(db: DbSession, user: User) -> tuple[Session, str]:
@@ -276,6 +283,15 @@ def invalidate_credentials(db: DbSession, user: User) -> None:
     db.commit()
 
 
+def delete_account(db: DbSession, user: User) -> None:
+    """Remove an account and everything that signs in as it, in one commit."""
+    for table in (Session, ApiToken, ConsoleTicket):
+        for row in db.exec(select(table).where(table.user_id == user.id)).all():
+            db.delete(row)
+    db.delete(user)
+    db.commit()
+
+
 def _principal_from_session(db: DbSession, secret: str) -> Principal | None:
     row = db.exec(
         select(Session).where(Session.token_hash == hash_secret(secret))
@@ -312,7 +328,7 @@ def _principal_from_token(db: DbSession, secret: str) -> Principal | None:
     row.last_used_at = _utcnow()
     db.add(row)
     db.commit()
-    return Principal(user=user, via="token")
+    return Principal(user=user, via="token", token_name=row.name)
 
 
 def resolve_principal(conn: HTTPConnection, db: DbSession) -> Principal | None:

@@ -5,9 +5,8 @@ A project is a label. It groups instances, images and key pairs so a dashboard
 with three clients' work in it is not one flat list. That is the whole feature.
 
 **A project is not a security boundary and must never be described as one.**
-There is no authentication in this system, so there is nothing to isolate from:
-anything that can reach the port can list every project, read every resource and
-act on all of it. Filtering by project changes what a *view* shows, not what a
+Roles apply to the whole install: every account can read every project, and the
+owner can act on all of it. Filtering by project changes what a *view* shows, not what a
 caller may do. Every message in this module is worded with that in mind, and any
 future one should be too — a boundary users believe in but the system does not
 enforce is worse than no boundary at all.

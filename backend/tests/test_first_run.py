@@ -211,3 +211,28 @@ def test_a_short_password_is_refused(anon_client):  # noqa: F811
 
     assert response.status_code == 422
     assert c.get(SETUP).json()["configured"] is False
+
+
+def test_the_first_reconcile_does_not_wait_a_whole_interval(monkeypatch):
+    """After a reboot every VM is down and every row still says Running. Seen
+    live in Phase 20: `kurukuru ls` was wrong for the first 30 seconds."""
+    import asyncio
+
+    from kurukuru import main
+
+    slept = []
+
+    async def fake_sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 3:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(main.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(main, "_reconcile_once", lambda: None)
+    for interval, expected in ((30, [main._FIRST_RECONCILE_SECONDS, 30, 30]), (1, [1, 1, 1])):
+        slept.clear()
+        try:
+            asyncio.run(main._reconcile_loop(interval))
+        except asyncio.CancelledError:
+            pass
+        assert slept == expected
