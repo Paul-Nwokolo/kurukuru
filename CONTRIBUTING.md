@@ -5,7 +5,7 @@
 Backend (from `backend/`, with the venv active):
 
 ```bash
-pytest -q                          # whole suite, ~14s
+pytest -q                          # whole suite, 2-5 minutes
 pytest tests/test_qemu_engine.py   # one module
 pytest -q -k capacity              # by keyword
 ```

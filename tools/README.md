@@ -275,3 +275,10 @@ docstring has the setup and re-run commands.
   suites.** With `KURUKURU_STATE_DIR` exported, two tests of the default
   layout fail (`tests/test_config_layout.py`). The suite's sandbox does not
   clear that variable. Nothing was written to the store it named.
+
+## `timewait_bind.py` — does a TIME_WAIT stop a bind on this OS?
+
+Measures every combination of listener and probe socket options, on a port with
+a confirmed TIME_WAIT and on a live one. Standard library only, takes a second,
+runs anywhere. The results for Linux and Windows, and what follows for the port
+check, are in DECISIONS #80.

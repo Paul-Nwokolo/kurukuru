@@ -13,6 +13,45 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Starting a VM soon after stopping it no longer fails on Linux** with "in
+  use by another process". A connection open when the VM stopped made its port
+  look taken for up to a minute. Shipped in 0.1.5; Windows was never affected
+  (DECISIONS #80).
+- **Logging out, or restarting your user manager, no longer kills running VMs
+  outright on Linux.** They get the same clean shutdown `kurukuru stop` gives.
+  **Run `kurukuru service install` once after upgrading**, because the change
+  is in the service file; `kurukuru service status` says whether yours has it
+  (DECISIONS #82).
+- **Windows: a port Windows has reserved is reported as reserved**, not as "in
+  use by another process". Hyper-V and WSL set ports aside and move them at
+  every reboot, so a VM's port can become unavailable with nothing using it.
+- `auth init` and `auth reset-password` say which database they changed, and
+  refuse when the installed Linux service uses a different one.
+- VMs stopped while Kurukuru was not running are shown as Stopped within
+  seconds of it starting, instead of as Running for 30.
+- VMs no longer open the host's audio system (DECISIONS #81).
+- A console link to an instance that is not there says so.
+- `launch --accel` help lists every accelerator the API accepts.
+- `doctor` on Linux names what grants access to `/dev/kvm`, instead of always
+  crediting the group (DECISIONS #75).
+
+### Added
+
+- **The Ubuntu base image is verified before it is used**, against the checksum
+  list Canonical signs. An image that does not match is discarded
+  (DECISIONS #83). `KURUKURU_QEMU_BASE_IMAGE_VERIFY=false` turns it off.
+- **The event log records who asked**: the account, and which API token. Shown
+  in the dashboard and by `kurukuru events`, whose ACTOR column is now BY
+  (DECISIONS #84).
+
+### Changed
+
+- The Windows reboot watchdog runs only on Windows hosts (DECISIONS #78).
+- `qemu-process.log` marks where each QEMU process begins, with the time and
+  its pid.
+
 ## [0.1.5] — 2026-10-16
 
 ### Added
