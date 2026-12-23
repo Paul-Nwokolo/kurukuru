@@ -51,6 +51,9 @@ NOTICE       -text
 backend/LICENSE -text
 backend/NOTICE  -text
 
+# Signed bytes: one changed line ending and the signature is, correctly, refused.
+backend/tests/data/ubuntu-noble-SHA256SUMS*  -text
+
 # Windows PowerShell 5.1 decodes a .ps1 as the system ANSI codepage unless the
 # file has a UTF-8 BOM. Without one, an em-dash inside a string is mojibake, and
 # mojibake inside a quoted string is a parse error — which is how a working

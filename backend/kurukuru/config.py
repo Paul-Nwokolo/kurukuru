@@ -387,6 +387,11 @@ class Settings(BaseSettings):
         "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
     )
     qemu_base_image_name: str = "noble-server-cloudimg-amd64.img"
+    # Check the download against the checksum list Canonical signs. Applies to
+    # cloud-images.ubuntu.com only: another host's images are not signed by the
+    # keys this ships with. Turn it off only if Canonical has changed its key
+    # and no release of Kurukuru has caught up yet.
+    qemu_base_image_verify: bool = True
     # Guest CPU model. Empty means "pick one that works for the accelerator in
     # use" — see QemuEngine.cpu_model(); set this to override.
     qemu_cpu_model: str = ""

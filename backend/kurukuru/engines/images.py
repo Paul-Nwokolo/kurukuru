@@ -7,17 +7,21 @@ instance disk is a copy-on-write overlay on top of it, so the (~600 MB)
 download happens once per host and never again.
 
 The download is streamed to a ``.part`` file and only renamed into place once
-complete, so an interrupted download can never be mistaken for a usable image.
+complete *and* checked against Canonical's signed checksum list, so neither an
+interrupted download nor a substituted one can be mistaken for a usable image.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
 from kurukuru.config import Settings, get_settings
+from kurukuru.engines import ubuntu_signing
 
 logger = logging.getLogger("kurukuru.qemu.images")
 
@@ -100,6 +104,51 @@ def _download_failure_message(url: str, exc: Exception) -> str:
     return f"{lead}\n\n{_OFFLINE_ROUTE}\n\nDetail: {url} — {exc!r}"
 
 
+_UBUNTU_HOST = "cloud-images.ubuntu.com"
+
+
+def _is_verifiable(settings: Settings) -> bool:
+    url = settings.qemu_base_image_url
+    if not settings.qemu_base_image_verify:
+        logger.warning("Base image verification is turned off; %s is not checked", url)
+        return False
+    if urlsplit(url).hostname != _UBUNTU_HOST:
+        logger.warning(
+            "Base image %s is not from %s, so there is no signature to check it "
+            "against", url, _UBUNTU_HOST,
+        )
+        return False
+    return True
+
+
+def _signed_checksum(url: str) -> str:
+    """What Canonical's signed list says the file at ``url`` hashes to."""
+    documents = {}
+    for name in ("SHA256SUMS", "SHA256SUMS.gpg"):
+        source = urljoin(url, name)
+        try:
+            response = httpx.get(source, follow_redirects=True, timeout=30.0)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise BaseImageError(_download_failure_message(source, exc)) from exc
+        documents[name] = response.content
+    try:
+        signer = ubuntu_signing.verify(documents["SHA256SUMS"], documents["SHA256SUMS.gpg"])
+        filename = urlsplit(url).path.rpartition("/")[2]
+        checksum = ubuntu_signing.checksum_for(filename, documents["SHA256SUMS"])
+    except ubuntu_signing.SignatureError as exc:
+        raise BaseImageError(
+            f"Couldn't confirm that the Ubuntu base image is genuine, so it was "
+            f"not used: {exc}. Something between this machine and Ubuntu may be "
+            f"altering downloads (a proxy or filter, for example), or Canonical "
+            f"has changed its signing key. Try another network, and check for a "
+            f"newer Kurukuru.\n\n{_OFFLINE_ROUTE}\n\nDetail: "
+            f"{urljoin(url, 'SHA256SUMS')}"
+        ) from exc
+    logger.info("Ubuntu's checksum list is signed by %s", signer)
+    return checksum
+
+
 def ensure_base_image(settings: Settings | None = None) -> Path:
     """Return the local base image path, downloading it first if absent.
 
@@ -114,6 +163,10 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
 
     url = settings.qemu_base_image_url
     target.parent.mkdir(parents=True, exist_ok=True)
+    # Before the image, so a list that cannot be trusted costs seconds rather
+    # than a 600 MB download.
+    expected = _signed_checksum(url) if _is_verifiable(settings) else None
+    digest = hashlib.sha256()
     partial = target.with_suffix(target.suffix + ".part")
 
     logger.info("Downloading base image %s -> %s", url, target)
@@ -131,6 +184,7 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
             with partial.open("wb") as fh:
                 for chunk in response.iter_bytes(_CHUNK_BYTES):
                     fh.write(chunk)
+                    digest.update(chunk)
                     downloaded += len(chunk)
                     if downloaded >= next_log:
                         pct = f" ({downloaded * 100 // total}%)" if total else ""
@@ -156,10 +210,32 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
             f"Detail: {url} returned 0 bytes"
         )
 
+    if expected is not None and digest.hexdigest() != expected:
+        # `current/` is a rolling path: Canonical may have published a new
+        # build while this one was downloading. Ask once more, before calling
+        # it anything else. The answer still has to be signed.
+        try:
+            expected = _signed_checksum(url)
+        except BaseImageError:
+            partial.unlink(missing_ok=True)
+            raise
+        if digest.hexdigest() != expected:
+            partial.unlink(missing_ok=True)
+            raise BaseImageError(
+                f"The Ubuntu base image that arrived is not the one Canonical "
+                f"signed, so it was discarded. The download may have been "
+                f"corrupted or altered on the way; try again, and if it happens "
+                f"twice, try another network.\n\n{_OFFLINE_ROUTE}\n\nDetail: "
+                f"{url}\nexpected {expected}\ngot      {digest.hexdigest()}"
+            )
+
     try:
         partial.replace(target)
     except OSError as exc:
         raise BaseImageError(f"Could not finalise base image at {target}: {exc}") from exc
 
-    logger.info("Base image ready: %s (%.1f MiB)", target, downloaded / 1048576)
+    logger.info(
+        "Base image ready: %s (%.1f MiB, %s)", target, downloaded / 1048576,
+        "matches Canonical's signed checksum" if expected else "not verified",
+    )
     return target
