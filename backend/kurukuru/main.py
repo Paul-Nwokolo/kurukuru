@@ -30,6 +30,7 @@ from kurukuru.engines import EngineRegistry, get_engine_registry
 from kurukuru.dashboard import mount_dashboard
 from kurukuru.security_headers import SecurityHeadersMiddleware
 from kurukuru.product import API_PREFIX, CLI_NAME
+from kurukuru.reboot_watchdog import host_can_hang
 
 logging.basicConfig(
     level=logging.INFO,
@@ -203,7 +204,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         )
 
     reboot_watchdog: asyncio.Task[None] | None = None
-    if settings.windows_reboot_watchdog_enabled:
+    if settings.windows_reboot_watchdog_enabled and host_can_hang():
         reboot_watchdog = asyncio.create_task(
             _reboot_watchdog_loop(settings.windows_reboot_watchdog_interval_seconds)
         )

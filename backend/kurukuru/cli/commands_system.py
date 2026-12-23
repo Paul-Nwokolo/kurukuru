@@ -441,7 +441,8 @@ _RELOGIN = (
     "effect only after you log out completely and back in (or reboot). If the "
     "backend runs as a systemd user service with lingering on, your user "
     "manager outlives the logout and keeps the old groups — restart it too: "
-    "sudo systemctl restart user@$(id -u).service"
+    "sudo systemctl restart user@$(id -u).service. That stops your VMs too, so "
+    "stop them first with 'kurukuru stop'"
 )
 
 
@@ -575,11 +576,9 @@ def _linux_checks(host: dict, engine_ok: bool) -> list[Check]:
         checks.append(Check(
             "Lingering",
             WARN,
-            # Not "and its VMs with it": what logind does to running QEMU
-            # processes at logout is open question 5 in PORTABILITY, and the
-            # Phase 18 WSL run caught this line asserting the answer.
-            "off — a Kurukuru user service stops when your last session ends "
-            "(whether running VMs survive that is not yet verified on Linux)",
+            # Measured: PORTABILITY Phase 19, Q5 arm B.
+            "off — a Kurukuru user service stops when your last session ends, "
+            "and running VMs with it",
             "If you want it to keep running after you log out: "
             "sudo loginctl enable-linger $USER. Not needed if you only use "
             "Kurukuru while logged in.",

@@ -55,6 +55,36 @@ def _session():
     return Session(database.engine)
 
 
+def store_path() -> str:
+    """The database file these commands act on, as a person would name it."""
+    import kurukuru.database as database
+
+    return str(database.engine.url.database)
+
+
+def service_store_mismatch() -> str | None:
+    """The service's state directory, when it is not the one this process uses.
+
+    Both commands here succeed against whichever store *this* process resolves.
+    If the installed service runs on another, the password just set is for an
+    install nobody is signing in to, and every line printed about it is true
+    and useless (PORTABILITY finding 31).
+    """
+    import sys
+    from pathlib import Path
+
+    if not sys.platform.startswith("linux"):
+        return None
+    from kurukuru import linux_service
+    from kurukuru.config import get_settings
+
+    theirs = linux_service.unit_state_dir()
+    if theirs is None:
+        return None
+    ours = Path(get_settings().state_dir).expanduser().resolve()
+    return None if Path(theirs).expanduser().resolve() == ours else theirs
+
+
 def account_exists() -> bool:
     from sqlmodel import select
 

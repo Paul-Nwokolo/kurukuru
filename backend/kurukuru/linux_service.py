@@ -21,21 +21,44 @@ Two behaviours are stated here because the defaults would get them wrong:
   when the user's last session ends. The install reports which applies rather
   than implying the service always runs.
 
+* **VMs are shut down when the user manager itself stops.** ``KillMode=process``
+  has a cost: at logout without lingering, at a reboot, or when the user
+  manager is restarted, the VMs are what is left over, and systemd ends them
+  with SIGKILL — a power cut, for the guest. ``ExecStop`` runs on *every* stop
+  of the unit, so :func:`stop_vms_if_manager_is_stopping` asks which kind this
+  is, and only then sends each VM the ACPI shutdown ``kurukuru stop`` uses
+  (DECISIONS #82).
+
 Only ``systemctl`` is called, always as an argument list with a timeout, and
 everything that decides *what* to do is pure so it is tested on any OS.
 """
 
 from __future__ import annotations
 
+import logging
 import os
+import shlex
 import shutil
 import subprocess
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 UNIT_NAME = "kurukuru.service"
 SYSTEMCTL_TIMEOUT_SECONDS = 30
+#: How long guests get to act on ACPI when the user manager is stopping, less
+#: than the 90 s of an ordinary stop. systemd gives user@.service 120 s in all
+#: before it kills everything, and inside that must fit this, the terminate
+#: that follows it (up to 15 s), and the backend's own shutdown.
+TEARDOWN_ACPI_SECONDS = 75
+#: systemd's limit on the unit's stop. Above the two figures together, so it is
+#: this code that gives up on a guest and terminates it, never systemd.
+UNIT_STOP_TIMEOUT_SECONDS = 100
 DOCS_URL = "https://github.com/Paul-Nwokolo/kurukuru/blob/main/docs/INSTALL-LINUX.md"
+
+
+logger = logging.getLogger("kurukuru.linux_service")
 
 
 class ServiceError(RuntimeError):
@@ -69,6 +92,11 @@ Documentation={DOCS_URL}
 [Service]
 Type=exec
 ExecStart={executable} serve
+# Does nothing on an ordinary stop or restart. When your user manager is itself
+# stopping (logout without lingering, reboot), shuts running VMs down cleanly,
+# because systemd is about to kill them.
+ExecStop={executable} service stop-vms-at-teardown
+TimeoutStopSec={UNIT_STOP_TIMEOUT_SECONDS}
 Restart=on-failure
 RestartSec=5
 # Running VMs are separate QEMU processes the backend re-adopts on start, so a
@@ -133,6 +161,83 @@ def systemctl(*args: str, runner=subprocess.run) -> str:
     return (result.stdout or "").strip()
 
 
+def manager_is_stopping(*, runner=subprocess.run) -> bool:
+    """Whether the user manager is shutting down, not just this unit.
+
+    systemd reports ``stopping`` while its shutdown target is queued or active.
+    Anything else — including no answer — is False: a restart that wrongly
+    powered every VM off would be the worse mistake, and an upgrade does one.
+    """
+    command = ["systemctl", "--user", "is-system-running"]
+    try:
+        result = runner(command, capture_output=True, text=True,
+                        timeout=SYSTEMCTL_TIMEOUT_SECONDS, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return (result.stdout or "").strip() == "stopping"
+
+
+def _teardown_engine():
+    from kurukuru.config import get_settings
+    from kurukuru.engines.qemu import QemuEngine
+
+    settings = get_settings()
+    grace = min(settings.qemu_shutdown_timeout_seconds, TEARDOWN_ACPI_SECONDS)
+    return QemuEngine(settings.model_copy(update={"qemu_shutdown_timeout_seconds": grace}))
+
+
+def stop_vms_if_manager_is_stopping(
+    *, runner=subprocess.run, engine_factory: Callable = _teardown_engine
+) -> list[str] | None:
+    """The unit's ``ExecStop``. Returns the VMs it stopped, or None if it is not
+    a teardown and nothing was touched.
+
+    All VMs at once: they share one deadline, so one guest that ignores ACPI
+    must not use up another's. Goes to the engine and not the API, because at
+    this point no credential is available and the backend may be the thing
+    that failed.
+    """
+    if not manager_is_stopping(runner=runner):
+        return None
+    from kurukuru.models import InstanceStatus
+
+    engine = engine_factory()
+    names = [name for name, info in engine.list_instances().items()
+             if info.status is InstanceStatus.RUNNING]
+    if not names:
+        return []
+
+    def stop(name: str) -> bool:
+        try:
+            engine.stop_instance(name)
+            return True
+        except Exception:  # noqa: BLE001 - one VM's failure must not cost the others
+            logger.exception("Could not shut down '%s'", name)
+            return False
+
+    with ThreadPoolExecutor(max_workers=len(names)) as pool:
+        stopped = list(pool.map(stop, names))
+    return [name for name, ok in zip(names, stopped) if ok]
+
+
+def unit_state_dir(*, runner=subprocess.run) -> str | None:
+    """``KURUKURU_STATE_DIR`` as the *service* has it, or None if it sets none.
+
+    A drop-in can point the service at a store an interactive shell knows
+    nothing about; only systemd can say so.
+    """
+    try:
+        text = systemctl("show", UNIT_NAME, "--property=Environment", "--value", runner=runner)
+        assignments = shlex.split(text)
+    except (ServiceError, ValueError):
+        return None
+    for assignment in assignments:
+        key, _, value = assignment.partition("=")
+        if key == "KURUKURU_STATE_DIR" and value:
+            return value
+    return None
+
+
 def install(executable: str, *, environ=None, runner=subprocess.run) -> InstallPlan:
     """Write the unit, reload, enable and start it. Idempotent."""
     plan = plan_install(executable, environ)
@@ -167,6 +272,8 @@ def status(*, environ=None, runner=subprocess.run) -> dict[str, object]:
     return {
         "installed": True,
         "unit_path": str(path),
+        # A unit written before 0.1.6 has no clean shutdown for VMs at logout.
+        "stops_vms_at_teardown": "stop-vms-at-teardown" in path.read_text(encoding="utf-8"),
         "active": systemctl("is-active", UNIT_NAME, runner=runner) or "unknown",
         "enabled": systemctl("is-enabled", UNIT_NAME, runner=runner) or "unknown",
     }

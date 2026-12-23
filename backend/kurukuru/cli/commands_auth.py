@@ -19,6 +19,7 @@ the token in the token file.
 
 from __future__ import annotations
 
+import shlex
 from typing import Annotated
 
 import typer
@@ -62,6 +63,20 @@ def _prompt_new_password(out: Output) -> str:
         ) from exc
 
 
+def _require_the_services_store() -> None:
+    """Refuse to act on a store the installed service does not use."""
+    theirs = host_admin.service_store_mismatch()
+    if theirs is None:
+        return
+    raise CliError(
+        f"The installed service uses {theirs}, but this command would act on "
+        f"{host_admin.store_path()}.",
+        ExitCode.CONFLICT,
+        hint="To act on the service's account, name its store: "
+             f"KURUKURU_STATE_DIR={shlex.quote(theirs)} {CLI_NAME} auth …",
+    )
+
+
 @auth_app.command("init")
 def init(
     ctx: typer.Context,
@@ -74,9 +89,10 @@ def init(
     the leak documented in CONTRIBUTING.
     """
     out = Output(json_mode=False)
+    _require_the_services_store()
     if host_admin.account_exists():
         raise CliError(
-            "This install already has an account.",
+            f"This install already has an account ({host_admin.store_path()}).",
             ExitCode.CONFLICT,
             hint=f"Sign in with '{CLI_NAME} auth login', or reset the password "
                  f"with '{CLI_NAME} auth reset-password'.",
@@ -90,7 +106,8 @@ def init(
         raise CliError(str(exc), ExitCode.CONFLICT) from exc
     secret = created.token
 
-    out.human(f"Created the owner account [bold]{escape(username)}[/bold].")
+    out.human(f"Created the owner account [bold]{escape(username)}[/bold] in "
+              f"{escape(host_admin.store_path())}.")
     _store_and_report(ctx, out, secret)
     out.note(f"Sign in to the dashboard as '{username}' with the password you just set.")
 
@@ -106,9 +123,10 @@ def reset_password(
     afterwards.
     """
     out = Output(json_mode=False)
+    _require_the_services_store()
     if not host_admin.account_exists():
         raise CliError(
-            "This install has no account yet.", ExitCode.NOT_FOUND,
+            f"This install has no account yet ({host_admin.store_path()}).", ExitCode.NOT_FOUND,
             hint=f"Run '{CLI_NAME} auth init' to create the owner account.",
         )
     password = _prompt_new_password(out)
@@ -121,7 +139,8 @@ def reset_password(
         ) from exc
 
     auth_store.clear()
-    out.human(f"Password reset for [bold]{escape(username)}[/bold].")
+    out.human(f"Password reset for [bold]{escape(username)}[/bold] in "
+              f"{escape(host_admin.store_path())}.")
     out.warn("Every session and API token has been invalidated, including this "
              f"machine's. Run '{CLI_NAME} auth login' to sign in again.")
 

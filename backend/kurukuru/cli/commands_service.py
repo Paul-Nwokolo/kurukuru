@@ -69,8 +69,8 @@ def _linger_note(out: Output) -> None:
         out.note("Lingering is on: the service keeps running after you log out.")
     elif linger is False:
         out.warn(
-            "Lingering is off, so systemd stops this service — and with it the "
-            "backend — when your last session ends. To keep it running after "
+            "Lingering is off, so systemd stops this service — the backend and "
+            "any running VMs — when your last session ends. To keep it running after "
             "logout: sudo loginctl enable-linger $USER"
         )
 
@@ -100,6 +100,19 @@ def service_install() -> None:
     out.human(f"Enabled and started. Dashboard: http://127.0.0.1:7842")
     _linger_note(out)
     out.note(f"Logs: journalctl --user -u {linux_service.UNIT_NAME} -f")
+
+
+@service_app.command("stop-vms-at-teardown", hidden=True)
+def service_stop_vms_at_teardown() -> None:
+    """The unit's ExecStop. Does nothing unless the user manager is stopping."""
+    _require_linux("service stop-vms-at-teardown")
+    stopped = linux_service.stop_vms_if_manager_is_stopping()
+    # Plain lines: this is read in the journal.
+    if stopped is None:
+        print("Not a logout or shutdown: running VMs are left alone.")
+    else:
+        print(f"User manager is stopping: shut down {len(stopped)} VM(s)"
+              + (f": {', '.join(stopped)}" if stopped else ""))
 
 
 @service_app.command("uninstall")
@@ -138,6 +151,13 @@ def service_status(
     out.human(f"unit     {info['unit_path']}")
     out.human(f"active   {info['active']}")
     out.human(f"enabled  {info['enabled']}")
+    if not info["stops_vms_at_teardown"]:
+        out.warn(
+            "This unit was written by an older version: logging out or restarting "
+            "your user manager kills running VMs without a clean shutdown. Run "
+            f"'{CLI_NAME} service install' again to update it; running VMs are "
+            "not affected."
+        )
     out.human(f"linger   {'on' if info['linger'] else 'off' if info['linger'] is False else 'unknown'}")
 
 

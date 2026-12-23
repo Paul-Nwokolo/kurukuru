@@ -54,7 +54,8 @@ gives that roughly 8x headroom). That is an inference, not a certainty.
 **Removability.** Everything this defect's workaround touches is confined to:
 this file, the four `windows_reboot_watchdog_*` settings in `config.py`, the
 `EventKind.AUTO_RESTARTED` value, `windows_reboot_watchdog_pass` in
-`routers/instances.py` (clearly delimited there), its scheduling in `main.py`,
+`routers/instances.py` (clearly delimited there), its scheduling in `main.py`
+(gated by ``host_can_hang`` below, so only on Windows hosts),
 and the frontend's auto-reconnect behaviour in `ConsoleModal.tsx`. If the
 upstream issue is fixed and this project moves its minimum QEMU version past
 the fix, all of the above should come out together, in one commit — this
@@ -64,12 +65,24 @@ docstring is the checklist for that commit.
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 
 logger = logging.getLogger("kurukuru.reboot_watchdog")
+
+
+def host_can_hang(platform: str = sys.platform) -> bool:
+    """Whether this host can reach the state the watchdog exists for.
+
+    WHPX is Windows-only, and the configuration the hang was measured in
+    (``kernel-irqchip=off``) is one QEMU refuses under KVM: 90 KVM trials and
+    two real Windows restarts all recovered on their own (DECISIONS #78). Off
+    Windows the watchdog can only misfire, on a guest that is slow.
+    """
+    return platform == "win32"
 
 
 # --------------------------------------------------------------------------- #

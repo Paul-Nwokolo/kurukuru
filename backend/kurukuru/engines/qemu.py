@@ -948,7 +948,14 @@ class QemuEngine(ComputeEngine):
             "-netdev", netdev,
             "-device", f"{profile.nic_model},netdev={NETDEV_ID}",
             "-qmp", f"tcp:{HOST_IP}:{runtime.qmp_port},server,nowait",
-            "-vnc", f"{HOST_IP}:{runtime.vnc_display}",
+            # No host audio. Left out, QEMU's VNC server opens the host's
+            # default audio backend, which on a Linux desktop ties a headless
+            # VM to the logged-in session's PipeWire and D-Bus. Spelled as an
+            # -audiodev the VNC server names, not as the shorter `-audio none`:
+            # that is a fatal "Parameter 'model' is missing" before QEMU 8.2,
+            # and qemu_version_min is 8.0 (DECISIONS #81).
+            "-audiodev", "none,id=noaudio",
+            "-vnc", f"{HOST_IP}:{runtime.vnc_display},audiodev=noaudio",
             "-display", "none",
             "-serial", f"file:{directory / _SERIAL_LOG}",
         ]
@@ -1209,9 +1216,16 @@ class QemuEngine(ComputeEngine):
             elapsed = self._wait_for_ssh(
                 name, runtime, self._settings.qemu_boot_timeout_seconds
             )
+            logger.info("Instance '%s' started; guest SSH answered in %.1fs", name, elapsed)
         else:
+            # QMP answering means the hypervisor is up, not the guest: a Windows
+            # guest measured at 1.0 s here drew its first frame 17-30 s later.
+            # Say which of the two was observed.
             elapsed = self._wait_for_qmp(name, runtime)
-        logger.info("Instance '%s' restarted in %.1fs", name, elapsed)
+            logger.info(
+                "Instance '%s' started; QEMU answered in %.1fs (guest readiness "
+                "is not checked, it has no SSH)", name, elapsed,
+            )
 
     def clone_disk(self, source: str, target: str, disk_gb: int | None = None) -> None:
         """Flatten a stopped instance's disk into a new instance's directory.

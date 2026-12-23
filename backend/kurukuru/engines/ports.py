@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import socket
+import sys
 import time
 from collections.abc import Iterable
 
@@ -24,18 +25,37 @@ logger = logging.getLogger("kurukuru.qemu.ports")
 
 _BIND_HOST = "127.0.0.1"
 
+#: Whether the probe sets SO_REUSEADDR, which is whatever QEMU's own listeners
+#: do on this platform. The same name means opposite things: on POSIX it lets a
+#: bind past a TIME_WAIT and still refuses a live listener; on Windows it lets a
+#: bind *steal* a live listener's port, and a TIME_WAIT never blocked a plain
+#: bind there to begin with. Both measured by tools/timewait_bind.py
+#: (DECISIONS #80), and QEMU itself sets it on POSIX only.
+_PROBE_REUSES_ADDRESS = sys.platform != "win32"
+
 
 class PortAllocationError(Exception):
     """No free port was available in the requested range."""
 
 
 def is_port_free(port: int, host: str = _BIND_HOST) -> bool:
-    """True iff ``port`` can be bound right now on ``host``.
+    """True iff QEMU could bind ``port`` right now on ``host``.
 
-    SO_REUSEADDR is deliberately *not* set: we want the bind to fail if anything
-    else holds the port, which is exactly what a plain bind reports.
+    Not a general "is this port free": it mirrors the socket options of the
+    listeners it stands in for. A connection open when a VM stops leaves a
+    TIME_WAIT on the VM's port for 60 s on Linux. A plain bind is refused for
+    all of it, while QEMU binds without trouble, so the plain probe this used to
+    be put instances into Error for a port nobody held (DECISIONS #76).
+
+    An SO_REUSEADDR probe gets past a TIME_WAIT only when the listener that
+    left it set SO_REUSEADDR too. All three of ours do on Linux — the slirp
+    forward, QMP and VNC, each checked against a real QEMU — so if a future
+    forward backend does not, this reports the port as taken, which is the
+    truth about what its bind would do as well.
     """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        if _PROBE_REUSES_ADDRESS:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, port))
         except OSError:

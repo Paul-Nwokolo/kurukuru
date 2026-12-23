@@ -16,6 +16,7 @@ from kurukuru.reboot_watchdog import (
     InstanceWatch,
     WatchdogRegistry,
     colour_count,
+    host_can_hang,
 )
 
 _EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -23,6 +24,40 @@ _EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 def _ppm(width: int, height: int, pixels: bytes) -> bytes:
     return f"P6\n{width} {height}\n255\n".encode() + pixels
+
+
+# --------------------------------------------------------------------------- #
+# Where it runs at all
+# --------------------------------------------------------------------------- #
+def test_the_watchdog_is_for_whpx_hosts_only():
+    """KVM refuses the configuration the hang was measured in, so elsewhere the
+    watchdog could only restart a guest that is slow (DECISIONS #78)."""
+    assert host_can_hang("win32") is True
+    assert host_can_hang("linux") is False
+    assert host_can_hang("darwin") is False
+
+
+@pytest.mark.parametrize("can_hang", [True, False])
+def test_startup_schedules_the_watchdog_only_where_it_applies(monkeypatch, can_hang):
+    """The gate has to be the one startup consults, not merely exist."""
+    import asyncio
+
+    from kurukuru import main
+
+    started = []
+
+    async def fake_loop(interval):
+        started.append(interval)
+
+    monkeypatch.setattr(main, "_reboot_watchdog_loop", fake_loop)
+    monkeypatch.setattr(main, "host_can_hang", lambda: can_hang)
+
+    async def run():
+        async with main.lifespan(main.app):
+            await asyncio.sleep(0)
+
+    asyncio.run(run())
+    assert bool(started) is can_hang
 
 
 # --------------------------------------------------------------------------- #
