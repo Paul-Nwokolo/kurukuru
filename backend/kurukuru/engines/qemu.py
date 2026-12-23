@@ -55,6 +55,7 @@ from kurukuru.engines.ports import (
     allocate_port,
     is_port_free,
     wait_for_port_free,
+    why_unavailable,
 )
 from kurukuru.engines.process import ProcessError, pid_alive, spawn_detached, terminate_pid
 from kurukuru.engines.qmp import (
@@ -1208,7 +1209,7 @@ class QemuEngine(ComputeEngine):
             ):
                 raise ComputeEngineError(
                     f"Cannot start '{name}': its pinned {label} port {port} is "
-                    "in use by another process"
+                    f"{why_unavailable(port)}"
                 )
 
         self._spawn(name, runtime)

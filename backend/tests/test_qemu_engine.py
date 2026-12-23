@@ -34,6 +34,7 @@ from kurukuru.engines.ports import (
     allocate_port,
     is_port_free,
     wait_for_port_free,
+    why_unavailable,
 )
 from kurukuru.engines.qemu import (
     HOST_IP,
@@ -772,6 +773,47 @@ def test_a_live_listener_is_never_free(reuses):
         held.bind((HOST_IP, 0))
         held.listen(1)
         assert is_port_free(held.getsockname()[1]) is False
+
+
+class _ReservedSocket:
+    """A bind refused the way Windows refuses one in an excluded port range.
+    Faked because which ranges exist changes at every reboot."""
+
+    def __init__(self, *args): ...
+    def __enter__(self): return self
+    def __exit__(self, *args): ...
+    def setsockopt(self, *args): ...
+
+    def bind(self, address):
+        exc = PermissionError(13, "forbidden by its access permissions")
+        exc.winerror = 10013
+        raise exc
+
+
+def test_a_port_windows_reserved_is_not_blamed_on_a_process(monkeypatch):
+    """Found live: 11 consecutive ports refused with nothing listening on any.
+    The ranges move at reboot, so a VM's pinned port can land in one."""
+    from kurukuru.engines import ports
+
+    monkeypatch.setattr(ports.socket, "socket", _ReservedSocket)
+    assert is_port_free(22300) is False
+    reason = why_unavailable(22300)
+    assert "reserved by Windows" in reason and "excludedportrange" in reason
+    with pytest.raises(PortAllocationError, match=r"2 reserved by Windows"):
+        allocate_port(22300, 22302, reserved={22301})
+
+
+def test_a_port_a_process_holds_is_still_called_in_use():
+    import socket
+
+    with socket.socket() as held:
+        held.bind((HOST_IP, 0))
+        held.listen(1)
+        port = held.getsockname()[1]
+        assert why_unavailable(port) == "in use by another process"
+        with pytest.raises(PortAllocationError) as caught:
+            allocate_port(port, port)
+        assert "Windows" not in str(caught.value)
 
 
 # --------------------------------------------------------------------------- #

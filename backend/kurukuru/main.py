@@ -53,6 +53,10 @@ def _reconcile_once() -> None:
         reconcile_all(session, get_engine_registry())
 
 
+#: How soon after startup the first reconcile runs.
+_FIRST_RECONCILE_SECONDS = 2
+
+
 async def _reconcile_loop(interval: int) -> None:
     """Periodically fold hypervisor state back into the database.
 
@@ -62,12 +66,17 @@ async def _reconcile_loop(interval: int) -> None:
     permanently, and out-of-band changes (a VM stopped from the CLI) never
     showed up at all.
 
-    Sleeps *first* so startup stays fast, runs the blocking pass in a worker
+    The first pass comes seconds after startup, not a whole interval later: a
+    host reboot or a logout stops every VM while the backend is down, and until
+    a pass runs each one is still listed as Running (DECISIONS #82). It still
+    sleeps briefly first so startup stays fast, runs the blocking pass in a worker
     thread so the event loop keeps serving, and never lets an exception kill the
     loop — an engine being down must not end reconciliation for everything else.
     """
+    delay = min(interval, _FIRST_RECONCILE_SECONDS)
     while True:
-        await asyncio.sleep(interval)
+        await asyncio.sleep(delay)
+        delay = interval
         try:
             await asyncio.to_thread(_reconcile_once)
         except Exception:  # noqa: BLE001 - the loop must outlive any single pass
