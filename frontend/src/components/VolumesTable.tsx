@@ -74,7 +74,7 @@ export function VolumesTable() {
           </>
         }
         action={
-          <Button intent="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
+          <Button writes intent="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
             Create volume
           </Button>
         }
@@ -107,7 +107,7 @@ export function VolumesTable() {
                   icon={Database}
                   title="No volumes yet"
                   action={
-                    <Button intent="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
+                    <Button writes intent="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
                       Create a volume
                     </Button>
                   }
@@ -161,6 +161,7 @@ export function VolumesTable() {
                   />
                   {volume.status === 'Available' && (
                     <IconButton
+                      writes
                       icon={Link2}
                       title={
                         attachable.length
@@ -176,12 +177,14 @@ export function VolumesTable() {
                   )}
                   {volume.status === 'Attached' && (
                     <IconButton
+                      writes
                       icon={Link2Off}
                       title="Detach (the instance must be stopped)"
                       onClick={() => run(() => detachMut.mutateAsync(volume.id))}
                     />
                   )}
                   <IconButton
+                    writes
                     icon={Trash2}
                     intent="danger"
                     title={

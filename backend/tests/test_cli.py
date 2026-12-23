@@ -1819,3 +1819,18 @@ def test_doctor_on_a_windows_host_gives_no_linux_advice(cli, monkeypatch):
     assert "Windows Hypervisor Platform" in out
     for linux in ("/dev/kvm", "apt install", "systemd", "On Linux", "on Linux"):
         assert linux not in out, linux
+
+
+def test_a_viewer_is_added_listed_and_removed(auth_cli):
+    interactive, prompt = _interactive(["test-password-1234"])
+    with interactive, prompt:
+        auth_cli("auth", "login")
+        added = auth_cli("auth", "user", "add", "guest")
+    assert added.exit_code == 0, added.output
+
+    listed = auth_cli("auth", "user", "ls").output
+    assert "guest" in listed and "viewer" in listed
+
+    assert auth_cli("auth", "user", "rm", "guest", "--yes").exit_code == 0
+    assert "guest" not in auth_cli("auth", "user", "ls").output
+    assert auth_cli("auth", "user", "rm", "guest", "--yes").exit_code == ExitCode.NOT_FOUND

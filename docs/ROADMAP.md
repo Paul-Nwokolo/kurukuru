@@ -25,19 +25,11 @@ Starlette 1.x is no longer a security item. If it is ever taken, take it for
 its own reasons, and expect it to be the major upgrade this section used to
 describe.
 
-### 2. Roles
+### 2. ~~Roles~~ — a read-only viewer, done
 
-What stands between this and being runnable anywhere other than loopback. Today
-every account is a full administrator of every VM, and there is no honest way
-to expose that beyond a reverse proxy on a trusted network, which is what
-SECURITY.md says. The other half of this item, an event log that records who
-asked, is done ([DECISIONS #84](DECISIONS.md)).
-
-What needs deciding before any code: which roles (a read-only viewer is the
-obvious first), whether they apply to the whole install or per project, and
-whether an API token can carry less than its owner.
-
----
+With an event log that records who asked ([DECISIONS #84, #85](DECISIONS.md)).
+Not done, and waiting for somebody to need it: a second administrator, and
+permissions per project.
 
 ### 3. ~~Verify the base image against Ubuntu's published checksum~~ — done
 

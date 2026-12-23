@@ -8,10 +8,10 @@ localhost.
 
 ## The threat model, in one paragraph
 
-This is a control plane for virtual machines on one machine. Anything that can
-authenticate to it can create, destroy and take a console into every VM it
-manages. **Authentication answers "who are you". There is no authorization** —
-every account is equal, and projects organise resources without isolating them.
+This is a control plane for virtual machines on one machine. Anyone signed in as
+the owner can create, destroy and take a console into every VM it manages. A
+viewer can see nearly all of it and change none. Projects organise resources
+without isolating them.
 The threat this phase addresses is *an unauthenticated caller reaching the API*:
 another process on the host, a page open in your browser, or anything on the
 network if you have bound it beyond loopback.
@@ -179,16 +179,24 @@ loopback that is acceptable. On anything else it is not, and the fix is a
 reverse proxy terminating TLS in front of it — this product does not do it for
 you.
 
-**No authorization, no isolation.** Every account can do everything. Projects
-are labels, not boundaries. A second account is a second person with full
-control, not a restricted user.
+**Two roles, and no isolation.** The owner can do everything. A *viewer* (added
+in Settings or with `kurukuru auth user add`) sees every instance and its
+history and changes nothing but its own password and tokens. A viewer cannot
+open a console, because a console is a keyboard inside the VM, and cannot read
+an instance's user-data, because it often holds passwords. It does see file
+paths, ports, settings and event details. Projects are labels, not boundaries:
+a viewer sees all of them.
+
+Going back to a version before 0.2.0 turns every viewer into a full
+administrator, because that version does not know about roles. Remove viewers
+first.
 
 **No protection from your own machine's processes.** A process running as you
 can read the CLI token file, the SSH private key and the database. This is the
 same boundary POSIX `0600` gives, and it is not a flaw in the file permissions —
 it is what "same user" means.
 
-**An audit trail, but not a tamper-proof one.** Since 0.1.6 the event log
+**An audit trail, but not a tamper-proof one.** Since 0.2.0 the event log
 records which account asked for each thing it lists, and which API token was
 used. It covers instances, snapshots, volume attachments, port forwards and
 image imports; it does not cover signing in, or creating and revoking tokens.
@@ -241,9 +249,9 @@ names so the Host check accepts it.
 
 **The public internet is a different question, and the answer is no for now.**
 Not because loopback is sacred, but because of something you need before
-exposing a control plane and this does not have: *roles*, so an account can be
-something other than a full administrator of every VM. (The other half, an
-event log that records who did a thing, arrived in 0.1.6.) Until roles exist
+exposing a control plane and this does not have: accounts limited to their own
+VMs, sign-in stronger than a password, and an outside review. (A read-only role
+and an event log that records who did a thing arrived in 0.2.0.) Until then
 there is no honest way to run this where strangers can reach it, and no
 configuration flag will substitute. That is a roadmap item, not a principle.
 
@@ -254,8 +262,8 @@ HTTP carrying credentials and VM framebuffers. At minimum:
 2. Restrict who can reach the port at the network layer.
 3. Set a long, unique password. Rate limiting slows an attacker; it does not
    stop one who has time.
-4. Remember there is no authorization: every account you create is a full
-   administrator of every VM.
+4. Give people a viewer account, not the owner's password. A viewer still sees
+   every VM on this machine.
 
 If you only need the dashboard from another machine occasionally, an SSH tunnel
 to loopback is a better answer than binding wider.
@@ -293,6 +301,10 @@ leaked, change the password — that invalidates all of them at once.
 
 Change it: Settings → Account in the dashboard, or `kurukuru auth reset-password` on
 the host. Everything issued under the old password stops working immediately.
+
+After a leaked password or token of the owner's, also check `kurukuru auth user
+ls`. Whoever had it could have added a viewer, and changing your password does
+not remove one.
 
 ### Locked out because no account exists
 

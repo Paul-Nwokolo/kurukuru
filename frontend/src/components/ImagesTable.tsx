@@ -45,7 +45,7 @@ export function ImagesTable() {
              of which is an import — the other downloads from a URL. A control
              should name its destination, and the umbrella word is the one that
              covers both. */
-          <Button intent="primary" icon={Upload} onClick={() => setImportOpen(true)}>
+          <Button writes intent="primary" icon={Upload} onClick={() => setImportOpen(true)}>
             Add image
           </Button>
         }
@@ -77,7 +77,7 @@ export function ImagesTable() {
                   icon={HardDrive}
                   title="No images yet"
                   action={
-                    <Button intent="primary" icon={Upload} onClick={() => setImportOpen(true)}>
+                    <Button writes intent="primary" icon={Upload} onClick={() => setImportOpen(true)}>
                       Add an image
                     </Button>
                   }
@@ -127,6 +127,7 @@ export function ImagesTable() {
                 </TD>
                 <TActions>
                   <IconButton
+                    writes
                     icon={Trash2}
                     intent="danger"
                     title={

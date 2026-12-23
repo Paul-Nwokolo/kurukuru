@@ -4420,8 +4420,40 @@ it accounts.
 - **Old events stay null.** Not covered: sign-ins and token changes, which are
   not instance events. docs/SECURITY.md says so.
 
-**Roles are not started.** Which roles, and whether they apply per project, is
-a product decision for the maintainer.
+## 85. Two roles: the owner, and viewers who can look and not change
+
+**Chosen by the maintainer on 2026-12-23**, from the recommendation in ROADMAP:
+a read-only viewer, over the whole install.
+
+- **Enforced once, in `security.guard`, and closed by default.** A viewer's
+  request is refused unless it is a read or is listed in `VIEWER_WRITES`.
+  `test_roles.py` walks every registered route, so a new write cannot be missed.
+- **No console.** It is keyboard and mouse inside the VM, not a picture of it.
+- **User-data is withheld on the response schema**, so any route returning an
+  instance is covered. The API says it is hidden rather than showing none.
+- **An unknown role is read-only**, so a database written by a newer version
+  cannot create an administrator here. The reverse is not fixable: 0.1.5 ignores
+  the column, so downgrading promotes viewers. docs/SECURITY.md says so.
+- **A token has its account's role.** Narrower tokens for the owner were left out;
+  a viewer account's token does that job.
+- **Only viewers can be added, and the owner cannot be removed.** No second
+  administrator until somebody needs one.
+- **Accounts live on the API**, not host-only like `auth init`: the caller is
+  already an administrator, and what it can create has less power than it does.
+- The dashboard hides what a viewer cannot do (`writes` on `Button`). That is
+  presentation; the guard is the rule.
+
+Three breaks in `prove_defences.py` show the tests fail without it.
+
+## 86. Fewer releases, and one branch per change
+
+**Six releases in 38 days (0.1.0 to 0.1.5)**, several of them repairing the
+packaging of the one before. The maintainer asked for fewer. The rules are in
+[CONTRIBUTING, "Versions, branches and commits"](../CONTRIBUTING.md#versions-branches-and-commits).
+
+**The planned 0.1.6 is 0.2.0.** It adds roles, attributed events and a
+verified base image, which SemVer calls a minor release. Entries above that say
+"0.1.6" were written before this and mean the same release.
 
 ## Known limitations
 
@@ -4437,8 +4469,8 @@ a product decision for the maintainer.
   55) on the way through. Windows Server has not completed an install; the only
   Server 2025 media on hand is confirmed dead on two hosts. Windows 11 is
   impossible on a Windows host at all: no TPM emulation.
-- **No authorization.** Authentication exists (decisions 45-48); roles and
-  project isolation do not. Every account is a full administrator.
+- **No project isolation.** Roles are the owner and read-only viewers, over the
+  whole install (decision 85).
 - **No transport encryption.** Plain HTTP, so anything beyond loopback needs
   a TLS-terminating proxy in front of it. See docs/SECURITY.md.
 - **SQLite, single writer.** Fine now; a multi-process deployment would need

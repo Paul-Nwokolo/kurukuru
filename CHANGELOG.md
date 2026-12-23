@@ -39,6 +39,11 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
+- **Viewer accounts: they can look at everything and change nothing.** Add one
+  in Settings or with `kurukuru auth user add NAME`. A viewer cannot open a
+  console or read an instance's user-data. Existing accounts keep full control.
+  **Remove viewers before going back to an older version**, which would treat
+  them as administrators (DECISIONS #85).
 - **The Ubuntu base image is verified before it is used**, against the checksum
   list Canonical signs. An image that does not match is discarded
   (DECISIONS #83). `KURUKURU_QEMU_BASE_IMAGE_VERIFY=false` turns it off.

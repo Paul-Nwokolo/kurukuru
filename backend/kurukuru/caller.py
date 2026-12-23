@@ -30,6 +30,7 @@ class Caller:
     #: Which token. One account may be used by a person and by several scripts,
     #: and this is what tells those apart.
     token_name: str | None = None
+    read_only: bool = False
 
 
 _caller: ContextVar[Caller | None] = ContextVar("kurukuru_caller", default=None)
@@ -41,11 +42,20 @@ def current_caller() -> Caller | None:
     return caller if caller is not None and caller.username else None
 
 
-def identify(username: str, via: str, token_name: str | None) -> None:
+def caller_is_read_only() -> bool:
+    """Whether this request comes from a viewer. False outside a request."""
+    caller = current_caller()
+    return caller is not None and caller.read_only
+
+
+def identify(
+    username: str, via: str, token_name: str | None, *, read_only: bool = False
+) -> None:
     """Called by the guard, once it knows."""
     holder = _caller.get()
     if holder is not None:
         holder.username, holder.via, holder.token_name = username, via, token_name
+        holder.read_only = read_only
 
 
 class CallerMiddleware:

@@ -19,6 +19,7 @@ import ipaddress
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session as DbSession
 from sqlmodel import select
 
@@ -33,7 +34,9 @@ from kurukuru.models import (
     ApiTokenRead,
     LoginRequest,
     PasswordChange,
+    Role,
     User,
+    UserCreate,
     UserRead,
     validate_password,
 )
@@ -371,3 +374,57 @@ def revoke_token(
         db.refresh(row)
     logger.info("Revoked API token %s (%s)", row.name, row.prefix)
     return row
+
+
+# --------------------------------------------------------------------------- #
+# Accounts. Administrators only: the guard refuses a viewer on all three.
+# --------------------------------------------------------------------------- #
+@router.get("/users", response_model=list[UserRead], summary="List accounts")
+def list_users(db: DbSession = Depends(get_session)) -> list[User]:
+    return list(db.exec(select(User).order_by(User.created_at)).all())
+
+
+@router.post("/users", response_model=UserRead,
+             status_code=status.HTTP_201_CREATED, summary="Add a viewer account")
+def create_user(payload: UserCreate, db: DbSession = Depends(get_session)) -> User:
+    """Add an account that can look at everything and change nothing.
+
+    Viewers only. A second administrator would be able to do whatever the owner
+    can, including remove accounts, and nothing yet asks for one.
+    """
+    user = User(
+        username=payload.username,
+        password_hash=auth.hash_password(payload.password),
+        role=Role.VIEWER.value,
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"There is already an account named '{payload.username}'",
+        ) from exc
+    db.refresh(user)
+    logger.info("Viewer account '%s' created", user.username)
+    return user
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT,
+               summary="Remove an account")
+def delete_user(user_id: str, db: DbSession = Depends(get_session)) -> Response:
+    """Its sessions and tokens stop working at once. The event log keeps its name."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail=f"Account '{user_id}' not found")
+    if user.is_owner:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The owner account cannot be removed: nobody could manage "
+                   "this install without it",
+        )
+    username = user.username
+    auth.delete_account(db, user)
+    logger.info("Account '%s' removed", username)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

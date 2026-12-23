@@ -79,9 +79,13 @@ export function AccountMenu() {
               {user?.username ?? '…'}
             </div>
             {/* Said here because it is the one place someone forms a mental
-                model of what their account is: it is not a limited login. */}
+                model of what their account is. */}
             <div className="mt-0.5 text-2xs text-text-subtle">
-              {user?.is_owner ? 'Owner · full control' : 'Full control'}
+              {user?.is_owner
+                ? 'Owner · full control'
+                : user?.role === 'admin'
+                  ? 'Full control'
+                  : 'Viewer · can look, not change'}
             </div>
           </div>
 

@@ -114,7 +114,7 @@ export function InstancesTable({
                   icon={Server}
                   title="No instances yet"
                   action={
-                    <Button intent="primary" size="lg" icon={Rocket} onClick={onLaunch}>
+                    <Button writes intent="primary" size="lg" icon={Rocket} onClick={onLaunch}>
                       Launch your first instance
                     </Button>
                   }
@@ -252,6 +252,7 @@ export function InstancesTable({
                           silently vanishing. */}
                       {instance.status === 'Running' && (
                         <IconButton
+                          writes
                           icon={Monitor}
                           title={
                             instance.console_supported
@@ -264,6 +265,7 @@ export function InstancesTable({
                       )}
                       {instance.status === 'Stopped' && (
                         <IconButton
+                          writes
                           icon={Play}
                           title="Start"
                           disabled={busy}
@@ -272,6 +274,7 @@ export function InstancesTable({
                       )}
                       {instance.status === 'Running' && (
                         <IconButton
+                          writes
                           icon={RotateCw}
                           title="Restart — graceful shutdown, then boot again"
                           disabled={busy}
@@ -280,6 +283,7 @@ export function InstancesTable({
                       )}
                       {instance.status === 'Running' && (
                         <IconButton
+                          writes
                           icon={Square}
                           title="Stop"
                           disabled={busy}
@@ -291,6 +295,7 @@ export function InstancesTable({
                           rather than hidden so the reason is discoverable. */}
                       {instance.status !== 'Terminated' && (
                         <IconButton
+                          writes
                           icon={Copy}
                           title={
                             instance.status === 'Stopped'
@@ -306,6 +311,7 @@ export function InstancesTable({
                       )}
                       {instance.status !== 'Terminated' && (
                         <IconButton
+                          writes
                           icon={Trash2}
                           title="Terminate"
                           intent="danger"

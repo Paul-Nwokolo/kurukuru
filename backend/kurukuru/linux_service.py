@@ -272,7 +272,7 @@ def status(*, environ=None, runner=subprocess.run) -> dict[str, object]:
     return {
         "installed": True,
         "unit_path": str(path),
-        # A unit written before 0.1.6 has no clean shutdown for VMs at logout.
+        # A unit written before 0.2.0 has no clean shutdown for VMs at logout.
         "stops_vms_at_teardown": "stop-vms-at-teardown" in path.read_text(encoding="utf-8"),
         "active": systemctl("is-active", UNIT_NAME, runner=runner) or "unknown",
         "enabled": systemctl("is-enabled", UNIT_NAME, runner=runner) or "unknown",

@@ -171,6 +171,8 @@ _ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("via", "VARCHAR(8)"),
         ("token_name", "VARCHAR"),
     ],
+    # 0.2.0. Every account that predates roles was a full administrator.
+    "users": [("role", "VARCHAR(8) NOT NULL DEFAULT 'admin'")],
     "images": [("project_id", "VARCHAR")],
     "keypairs": [("project_id", "VARCHAR")],
     # Phase 15. A ticket carries the credential version it was minted under, so

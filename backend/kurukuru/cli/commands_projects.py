@@ -3,7 +3,7 @@
 
 The `--project` flag on the root command scopes the other commands to one
 project. It filters what you see; it grants and withholds nothing, because
-there is no authentication for it to hang off. Every message here is written
+roles apply to the whole install, not to a project. Every message here is written
 so nobody reads a permission into it.
 """
 

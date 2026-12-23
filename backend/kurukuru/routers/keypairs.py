@@ -195,8 +195,7 @@ def generate(
 
     Download-once semantics — hand the secret over exactly once at creation and
     never again — would need somewhere to hold it until collection and some
-    notion of who is collecting it. There is no authentication in this system,
-    so that decision belongs to the phase that introduces one.
+    notion of who is collecting it. Not offered.
     """
     existing = session.exec(select(KeyPair).where(KeyPair.name == payload.name)).first()
     if existing is not None:

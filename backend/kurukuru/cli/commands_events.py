@@ -60,7 +60,7 @@ def register(app: typer.Typer) -> None:
 def _who(entry: dict) -> str:
     """The person where one is known, else which part of the system it was.
 
-    ``.get`` throughout: a backend older than 0.1.6 sends no username.
+    ``.get`` throughout: a backend older than 0.2.0 sends no username.
     """
     if not entry.get("username"):
         return entry.get("actor", "")

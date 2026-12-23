@@ -37,6 +37,8 @@ from kurukuru.cli.support import client_of
 auth_app = typer.Typer(help="Accounts, sessions and API tokens.", no_args_is_help=True)
 token_app = typer.Typer(help="Long-lived API tokens for scripts.", no_args_is_help=True)
 auth_app.add_typer(token_app, name="token")
+user_app = typer.Typer(help="Who else can sign in, to look but not change.", no_args_is_help=True)
+auth_app.add_typer(user_app, name="user")
 
 
 # --------------------------------------------------------------------------- #
@@ -243,7 +245,9 @@ def whoami(
     if json_out:
         out.emit(me)
         return
-    out.human(f"{me['username']}{'  (owner)' if me['is_owner'] else ''}")
+    # A backend older than 0.2.0 sends no role; its accounts are all administrators.
+    label = "owner" if me["is_owner"] else me.get("role", "admin")
+    out.human(f"{me['username']}  ({label})")
     stored = auth_store.load()
     if stored:
         out.note(f"Using the token at {auth_store.token_path()} ({stored.redacted})")
@@ -342,3 +346,73 @@ def token_rm(
     if stored and stored.token.startswith(row["prefix"]):
         auth_store.clear()
         out.warn(f"That was this machine's token. Run '{CLI_NAME} auth login' again.")
+
+
+@user_app.command("ls")
+def user_ls(
+    ctx: typer.Context,
+    json_out: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """List the accounts on this install."""
+    out = Output(json_mode=json_out)
+    rows = client_of(ctx).request("GET", "/auth/users")
+    if json_out:
+        out.emit(rows)
+        return
+    table = Table(box=None, pad_edge=False, header_style="dim")
+    table.add_column("NAME")
+    table.add_column("ROLE")
+    table.add_column("CREATED", justify="right")
+    for row in rows:
+        table.add_row(
+            escape(row["username"]),
+            "owner" if row["is_owner"] else row["role"],
+            relative_age(row["created_at"]),
+        )
+    out.human(table)
+
+
+@user_app.command("add")
+def user_add(
+    ctx: typer.Context,
+    username: Annotated[str, typer.Argument(help="Letters, digits and . _ @ -")],
+) -> None:
+    """Add a viewer: an account that can look at everything and change nothing.
+
+    You choose its first password. The viewer can change it after signing in.
+    """
+    out = Output(json_mode=False)
+    client = client_of(ctx)
+    client.request("GET", "/auth/users")  # refused here, before a password is typed
+    password = _prompt_new_password(out)
+    created = client.request(
+        "POST", "/auth/users", json={"username": username, "password": password}
+    )
+    out.human(f"Added viewer [bold]{escape(created['username'])}[/bold].")
+    out.note(f"They sign in to the dashboard, or with '{CLI_NAME} auth login -u {username}'.")
+
+
+@user_app.command("rm")
+def user_rm(
+    ctx: typer.Context,
+    username: Annotated[str, typer.Argument()],
+    yes: Annotated[bool, typer.Option("--yes", "-y")] = False,
+) -> None:
+    """Remove an account. Its sessions and tokens stop working at once."""
+    out = Output(json_mode=False)
+    client = client_of(ctx)
+    row = next(
+        (r for r in client.request("GET", "/auth/users") if r["username"] == username), None
+    )
+    if row is None:
+        raise CliError(
+            f"No account named '{username}'.", ExitCode.NOT_FOUND,
+            hint=f"Run '{CLI_NAME} auth user ls' to see them.",
+        )
+    out.confirm(
+        f"This removes [bold]{escape(username)}[/bold], and every session and token it has.",
+        assume_yes=yes,
+        action="remove",
+    )
+    client.request("DELETE", f"/auth/users/{row['id']}")
+    out.human(f"Removed {username}")

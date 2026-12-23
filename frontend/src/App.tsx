@@ -146,7 +146,7 @@ export default function App() {
                   label="Show terminated"
                 />
 
-                <Button intent="primary" icon={Plus} onClick={() => setLaunchOpen(true)}>
+                <Button writes intent="primary" icon={Plus} onClick={() => setLaunchOpen(true)}>
                   Launch Instance
                 </Button>
               </div>

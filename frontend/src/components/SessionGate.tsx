@@ -8,6 +8,7 @@ import {
   whoami,
 } from '../api/client'
 import type { FirstRunStatus, User } from '../api/client'
+import { CanWriteContext } from '../lib/access'
 import { LoginScreen } from './LoginScreen'
 
 /**
@@ -91,5 +92,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     )
   }
 
-  return <>{children}</>
+  return (
+    <CanWriteContext.Provider value={user.role === 'admin'}>{children}</CanWriteContext.Provider>
+  )
 }

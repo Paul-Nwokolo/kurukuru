@@ -42,13 +42,13 @@ export function ProjectsView() {
         description={
           <>
             Projects group instances, images and key pairs so the dashboard is not one flat
-            list. They are <span className="text-text">organisational only</span> — this
-            system has no authentication, so a project boundary grants and withholds nothing.
-            Anything that can reach the API can see and act on every project.
+            list. They are <span className="text-text">organisational only</span> — a
+            project boundary grants and withholds nothing. Every account can see every
+            project, and an administrator can act on all of them.
           </>
         }
         action={
-          <Button intent="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
+          <Button writes intent="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
             Create project
           </Button>
         }
@@ -138,6 +138,7 @@ export function ProjectsView() {
                     onClick={() => setSelected(selected === project.id ? null : project.id)}
                   />
                   <IconButton
+                    writes
                     icon={Pencil}
                     title="Rename"
                     onClick={() => {
@@ -146,6 +147,7 @@ export function ProjectsView() {
                     }}
                   />
                   <IconButton
+                    writes
                     icon={Trash2}
                     intent="danger"
                     title={

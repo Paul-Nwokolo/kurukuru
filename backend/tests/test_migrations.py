@@ -529,3 +529,29 @@ def test_the_database_directory_is_created_before_anything_opens_it(
     assert nested.parent.is_dir()
     assert not nested.exists()  # the directory only; the file is SQLite's job
     engine.dispose()
+
+
+def test_an_account_from_before_roles_is_still_an_administrator(legacy_db: Path):
+    """An upgrade that locked the owner out would have no way back."""
+    conn = sqlite3.connect(legacy_db)
+    conn.execute(
+        "CREATE TABLE users (id VARCHAR PRIMARY KEY, username VARCHAR(64) NOT NULL, "
+        "password_hash VARCHAR NOT NULL, credential_version INTEGER NOT NULL, "
+        "is_owner BOOLEAN NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)"
+    )
+    conn.execute(
+        "INSERT INTO users VALUES ('u1', 'owner', 'x', 1, 1, "
+        "'2026-10-01 10:00:00', '2026-10-01 10:00:00')"
+    )
+    conn.commit()
+    conn.close()
+
+    db_module.init_db()
+
+    from kurukuru.auth import Principal
+    from kurukuru.models import User
+
+    with Session(db_module.engine) as session:
+        owner = session.exec(select(User)).one()
+        assert owner.role == "admin"
+        assert Principal(user=owner, via="session").can_write

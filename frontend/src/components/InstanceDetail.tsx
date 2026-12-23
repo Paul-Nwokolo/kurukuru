@@ -34,6 +34,7 @@ import {
   useTerminateInstance,
   useVolumes,
 } from '../hooks/queries'
+import { useCanWrite } from '../lib/access'
 import { navigate } from '../lib/router'
 import { deviceHint, formatMemory, relativeTime } from '../lib/format'
 import { displayAddress, sshCommand } from '../lib/ssh'
@@ -50,6 +51,7 @@ interface InstanceDetailProps {
 
 export function InstanceDetail({ instanceId }: InstanceDetailProps) {
   const { data: instance, isLoading, isError } = useInstance(instanceId)
+  const canWrite = useCanWrite()
   const { data: installedKeys } = useInstanceKeyPairs(instanceId)
   const { data: snapshots } = useSnapshots(instanceId)
   const { data: catalog } = useKeyPairs()
@@ -303,7 +305,7 @@ export function InstanceDetail({ instanceId }: InstanceDetailProps) {
       {/* Snapshots */}
       <Section
         title="Snapshots"
-        action={
+        action={canWrite && (
           <button
             type="button"
             disabled={instance.status !== 'Stopped'}
@@ -318,7 +320,7 @@ export function InstanceDetail({ instanceId }: InstanceDetailProps) {
             <Camera className="h-3.5 w-3.5" />
             New snapshot
           </button>
-        }
+        )}
       >
         {!snapshots?.length ? (
           <p className="px-4 py-4 text-sm text-text-subtle">
@@ -344,7 +346,7 @@ export function InstanceDetail({ instanceId }: InstanceDetailProps) {
                     <TimeAgo value={snap.created_at} />
                   </td>
                   <td className="px-4 py-2.5">
-                    <div className="flex items-center justify-end gap-1">
+                    {canWrite && <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"
                         disabled={instance.status !== 'Stopped' || snap.status !== 'Available'}
@@ -368,7 +370,7 @@ export function InstanceDetail({ instanceId }: InstanceDetailProps) {
                         <Trash2 className="h-3 w-3" />
                         Delete
                       </button>
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               ))}
@@ -417,6 +419,10 @@ export function InstanceDetail({ instanceId }: InstanceDetailProps) {
             <pre className="max-h-72 overflow-auto px-4 py-3 data text-xs leading-relaxed text-text-muted">
               {instance.user_data}
             </pre>
+          ) : instance.user_data_hidden ? (
+            <p className="px-4 py-3 text-sm text-text-subtle">
+              Hidden from viewers, because it can contain passwords.
+            </p>
           ) : (
             <p className="px-4 py-3 text-sm text-text-subtle">
               None supplied. This instance was built from the generated cloud-config
@@ -617,6 +623,7 @@ function InstanceForwards({
   instanceId: string
   guestOs?: GuestOS
 }) {
+  const canWrite = useCanWrite()
   const { data: forwards, isLoading } = useForwards(instanceId)
   const { data: presets } = useForwardPresets(guestOs)
   const addMut = useAddForward(instanceId)
@@ -636,8 +643,9 @@ function InstanceForwards({
           all* means this instance was booted without one. */}
       {(forwards ?? []).length === 0 ? (
         <p className="text-sm text-text-subtle">
-          No forwards. Add one below to reach a port inside this guest — an instance booted
-          from an ISO, or with SSH disabled, starts with none.
+          No forwards. {canWrite && 'Add one below to reach a port inside this guest — an '}
+          {canWrite ? 'instance' : 'An instance'} booted from an ISO, or with SSH disabled,
+          starts with none.
         </p>
       ) : (
       <ul className="space-y-1.5">
@@ -663,7 +671,7 @@ function InstanceForwards({
               >
                 derived
               </span>
-            ) : (
+            ) : canWrite && (
               <button
                 type="button"
                 disabled={removeMut.isPending}
@@ -689,7 +697,7 @@ function InstanceForwards({
           so the host port stays visible and editable and the collision check
           still runs on submit. RDP is the reason this exists — it is the access
           path for a Windows guest once the console has got the OS installed. */}
-      {!!presets?.length && (
+      {canWrite && !!presets?.length && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
           <span className="text-xs text-text-subtle">Common:</span>
           {presets.map((preset) => (
@@ -712,7 +720,7 @@ function InstanceForwards({
         </div>
       )}
 
-      <form
+      {canWrite && <form
         className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"
         onSubmit={async (e) => {
           e.preventDefault()
@@ -752,7 +760,7 @@ function InstanceForwards({
           Forward
         </button>
         <span className="text-xs text-text-subtle">Applies immediately — no restart.</span>
-      </form>
+      </form>}
 
       {/* Said plainly because the failure it prevents looks like a broken
           forward: expose a web server, try it from your phone, conclude the
@@ -777,6 +785,7 @@ function InstanceForwards({
  * `deviceHint` rather than being spelled out here.
  */
 function InstanceVolumes({ instanceId, stopped }: { instanceId: string; stopped: boolean }) {
+  const canWrite = useCanWrite()
   const { data: volumes, isLoading } = useVolumes(instanceId)
   const detachMut = useDetachVolume()
   const [error, setError] = useState<string | null>(null)
@@ -801,7 +810,7 @@ function InstanceVolumes({ instanceId, stopped }: { instanceId: string; stopped:
             <span className="text-text">{volume.name}</span>
             <span className="text-text-subtle">{volume.size_gb} GB</span>
             <span className="data text-xs text-text-subtle">{deviceHint(volume)}</span>
-            <button
+            {canWrite && <button
               type="button"
               disabled={!stopped || detachMut.isPending}
               title={stopped ? 'Detach this volume' : 'Stop the instance to detach'}
@@ -816,7 +825,7 @@ function InstanceVolumes({ instanceId, stopped }: { instanceId: string; stopped:
               className="ml-auto rounded px-2 py-0.5 text-xs text-transitional hover:bg-transitional-quiet disabled:cursor-not-allowed disabled:text-text-subtle disabled:hover:bg-transparent"
             >
               Detach
-            </button>
+            </button>}
           </li>
         ))}
       </ul>
@@ -876,6 +885,8 @@ function FieldNode({
   )
 }
 
+/** A header action. Every one of them changes the instance or, for the console,
+ *  gives a keyboard inside it, so a viewer sees none. */
 function Action({
   icon: Icon,
   label,
@@ -893,6 +904,7 @@ function Action({
   title?: string
   className?: string
 }) {
+  if (!useCanWrite()) return null
   return (
     <button
       type="button"

@@ -8,6 +8,7 @@ import {
   useRestoreVolumeSnapshot,
   useVolumeSnapshots,
 } from '../hooks/queries'
+import { useCanWrite } from '../lib/access'
 import { formatBytes } from '../lib/format'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Button, IconButton } from '../ui/Button'
@@ -30,6 +31,7 @@ export function VolumeSnapshotsModal({
   volume: Volume
   onClose: () => void
 }) {
+  const canWrite = useCanWrite()
   const { data: snapshots, isLoading } = useVolumeSnapshots(volume.id)
   const createMut = useCreateVolumeSnapshot(volume.id)
   const restoreMut = useRestoreVolumeSnapshot(volume.id)
@@ -80,7 +82,7 @@ export function VolumeSnapshotsModal({
 
           {error && <Alert tone="danger">{error}</Alert>}
 
-          <form
+          {canWrite && <form
             className="flex items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault()
@@ -117,7 +119,7 @@ export function VolumeSnapshotsModal({
             >
               Create
             </Button>
-          </form>
+          </form>}
 
           {isLoading ? (
             <p className="text-sm text-text-muted">Loading…</p>
@@ -155,6 +157,7 @@ export function VolumeSnapshotsModal({
                     </TD>
                     <TActions>
                       <IconButton
+                        writes
                         icon={RotateCcw}
                         title={
                           snapshot.status === 'Available'
@@ -167,6 +170,7 @@ export function VolumeSnapshotsModal({
                         }
                       />
                       <IconButton
+                        writes
                         icon={Trash2}
                         intent="danger"
                         title="Delete this snapshot"

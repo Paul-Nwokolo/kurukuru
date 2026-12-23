@@ -23,6 +23,19 @@ use `422`, but with `detail` as a plain sentence. Both shapes appear below.
 
 ---
 
+## Accounts
+
+A **viewer** may call any `GET` except `GET /auth/users`, and may sign out,
+change its own password and manage its own tokens. Everything else answers 403.
+Its tokens are read-only too. `user_data` on an instance is null for a viewer,
+with `user_data_hidden: true`.
+
+| | |
+|---|---|
+| `GET /auth/users` | every account, with its `role` (`admin` or `viewer`) |
+| `POST /auth/users` → 201 | `{"username", "password"}`; adds a viewer. 409 if the name is taken |
+| `DELETE /auth/users/{id}` → 204 | its sessions and tokens stop at once. 409 for the owner |
+
 ## System
 
 ### `GET /health`
@@ -107,7 +120,7 @@ idea of healthy. It always answers — a broken engine becomes
 `{"available": false, "error": "..."}` rather than a 500, since this is most
 needed exactly when something is wrong.
 
-**Scope.** This API has no authentication, so the payload is held to the
+**Scope.** Every account can read this, viewers included, so the payload is held to the
 minimum `doctor` reads. No key contents — the private key is never read, and the
 public half is `GET /ssh-key`'s job; no configuration dump; and no path that
 `/engines` or `/ssh-key` does not already report. The three paths present
@@ -422,7 +435,7 @@ alone would notice. The fingerprint is computed the way OpenSSH computes it.
 Creates an ed25519 pair on the backend, private half written 0600. The response
 carries the public key and the private key's **path**. Download-once semantics
 would need somewhere to hold the secret until collection and some notion of who
-is collecting — a decision for the phase that introduces authentication.
+is collecting, so it is not offered.
 
 | Code | Meaning |
 |---|---|
@@ -551,9 +564,8 @@ deletes its snapshots with it — they live inside the volume's qcow2.
 A project groups instances, images and key pairs so a dashboard holding three
 clients' work is not one flat list.
 
-> **A project is not a security boundary.** There is no authentication in this
-> system, so there is nothing to isolate from: any caller that can reach the
-> port can list every project, read every resource and act on all of it.
+> **A project is not a security boundary.** Roles apply to the whole install:
+> every account can read every project, and the owner can act on all of them.
 > `project_id` on a list endpoint filters a **view**. It grants and withholds
 > nothing, and no client should present it as though it does.
 
@@ -838,7 +850,7 @@ it might not have.
 
 `username` is the account whose request it was, `via` is `session` (the
 dashboard) or `token`, and `token_name` says which API token. All three are null
-when nobody asked, and on events recorded before 0.1.6.
+when nobody asked, and on events recorded before 0.2.0.
 
 `actor` is `api`, `reconciler` or `system`: which part of the system acted. `reconciler` means
 nobody asked: the background pass found the hypervisor disagreeing with the

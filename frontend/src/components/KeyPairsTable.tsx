@@ -38,10 +38,10 @@ export function KeyPairsTable() {
         description="Public keys that can be installed on new instances. Choose them in the launch dialog — whoever holds the matching private key can SSH in as the default user."
         action={
           <div className="flex shrink-0 items-center gap-2">
-            <Button icon={Sparkles} onClick={() => setGenerateOpen(true)}>
+            <Button writes icon={Sparkles} onClick={() => setGenerateOpen(true)}>
               Generate
             </Button>
-            <Button intent="primary" icon={Plus} onClick={() => setImportOpen(true)}>
+            <Button writes intent="primary" icon={Plus} onClick={() => setImportOpen(true)}>
               Import key
             </Button>
           </div>
@@ -74,7 +74,7 @@ export function KeyPairsTable() {
                   icon={KeyRound}
                   title="No key pairs yet"
                   action={
-                    <Button intent="primary" icon={Plus} onClick={() => setImportOpen(true)}>
+                    <Button writes intent="primary" icon={Plus} onClick={() => setImportOpen(true)}>
                       Import a key
                     </Button>
                   }
@@ -124,6 +124,7 @@ export function KeyPairsTable() {
                 </TD>
                 <TActions>
                   <IconButton
+                    writes
                     icon={Trash2}
                     intent="danger"
                     disabled={keypair.source === 'orchestrator'}
