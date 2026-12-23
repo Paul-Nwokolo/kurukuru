@@ -138,9 +138,10 @@ BREAKS: tuple[Break, ...] = (
         "guard-skips-images", "the auth guard lets /images through",
         ("tests/test_auth_coverage.py::test_every_route_is_closed_or_deliberately_public",),
         file="kurukuru/security.py",
-        old="    conn.state.principal = auth.require_user(conn, db)",
-        new="    conn.state.principal = None if path.startswith('/images') "
-            "else auth.require_user(conn, db)",
+        old="    principal = auth.require_user(conn, db)",
+        new="    if path.startswith('/images'):\n"
+            "        return\n"
+            "    principal = auth.require_user(conn, db)",
         # Only some cases of the parametrized coverage test can fail here —
         # the /images ones — so this break is judged on "at least one".
         extra_args=("--any-case",),
