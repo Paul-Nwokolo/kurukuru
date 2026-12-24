@@ -24,6 +24,10 @@ Design decisions behind these changes are recorded in
   accounts on the machine, change your Kurukuru password, and any password you
   put in user-data.** Copies of the database you made elsewhere are not changed
   (DECISIONS #88).
+- The dashboard's `axios` (1.19.0 to 1.23.0) and `js-yaml` (5.2.3 to 5.6.1) are
+  updated past their published advisories. None was found to be exploitable
+  here: the `axios` ones need Node or a page already compromised, and `js-yaml`
+  only reads user-data you type yourself.
 
 ### Fixed
 
