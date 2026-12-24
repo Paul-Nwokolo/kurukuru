@@ -21,10 +21,10 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing until the maintainer chooses a fix for finding 42 | Nothing claimed |
-| Branch | `linux-0.2.0-tests` | None |
+| Now | Finding 42: give VMs time to shut down on Ubuntu, and stop counting exited VMs as running | Nothing claimed |
+| Branch | `fix/user-manager-stop-limit` | None |
 | Done | Items 1 to 4 run, except a Windows guest in item 1. 2, 3 and 4 pass, 1 does not; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6) |
-| After that | That fix; LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) and item 3 as the service | Nothing claimed |
+| After that | LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) and item 3 as the service | Nothing claimed |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
 Shared by both, so keep edits small and pull first: this file, `CHANGELOG.md`,
@@ -62,6 +62,4 @@ that laptop runs from the checkout, so what is checked out is what is tested.
 
 - When to release 0.2.0. #7 is a security fix that 0.1.5 users do not have yet.
   Item 1 found that Ubuntu can kill VMs at logout.
-- What to do about Ubuntu's 5 s limit: ask for a root drop-in that raises it, stop
-  VMs from somewhere other than the user manager, or document it and ship.
 - macOS has never been run. It needs a Mac to test on before anything is claimed.
