@@ -108,8 +108,9 @@ def test_the_real_pypi_page_passes_and_says_what_it_must():
     flat = " ".join(page.split())
     assert "you want the installer, not this package" in flat
     assert "releases/latest" in flat
-    assert "complete and unverified on real KVM hardware" in flat
-    assert "No virtual machine has ever been booted under KVM" in flat
+    # Until 0.2.0: "no VM has ever been booted under KVM". One machine has now.
+    assert "On Linux it works on the one real machine it has been tried on" in flat
+    assert "is not a supported platform yet" in flat
 
 
 def test_a_windows_built_wheel_with_crlf_metadata_is_read_correctly():
