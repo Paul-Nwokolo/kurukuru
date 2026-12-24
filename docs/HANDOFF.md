@@ -21,8 +21,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | LINUX_LAPTOP_TESTS item 3 as the background service | Nothing claimed |
-| Branch | `docs/wheel-service-test` | None |
+| Now | Nothing claimed | Nothing claimed |
+| Branch | `docs/wheel-service-test`; needs only its pull request merged | None |
 | Done | Items 1 to 4 run, except a Windows guest in item 1. All pass, item 1 with the fix of #10; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer |
 | After that | LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) | Nothing claimed |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
@@ -48,7 +48,7 @@ On bare metal, Ubuntu, KVM, QEMU 10.2.1, from a source checkout.
 | Setup | Service updated and database migrated cleanly |
 | 1. Logout and reboot | **Fails** at logout with lingering off: Ubuntu gives everything 5 s to stop, and both VMs were killed 1.5 s after reaching their power-off stage (PORTABILITY finding 42). **Passes** with lingering on: both VMs kept running. Reboot: both VMs **shut down in time**, once, with the same 5 s limit running out just after. **With the fix (#10):** the logout passes, once, with a guest that needed 16 s, and so does a reboot |
 | 2. Stop, then start at once | **Pass: 10 of 10**, with an SSH session confirmed open at each stop. A plain bind was blocked every time, so the old check would have refused all ten |
-| 3. Install from the wheel | **Pass**, one full run under KVM from pipx: launch, SSH, browser console, stop and start, snapshot and restore, terminate. As the background service: not tested |
+| 3. Install from the wheel | **Pass**, one full run under KVM from pipx: launch, SSH, browser console, stop and start, snapshot and restore, terminate. As the background service: every step, 3 of 3 |
 | 4. Desktop audio left alone | **Pass.** No PipeWire or bus connection and no audio module on any of 21 QEMU processes. QEMU started without the fix connected 3 of 3 times |
 
 Test suite on the #8 branch: 1,396 passed, none failed.

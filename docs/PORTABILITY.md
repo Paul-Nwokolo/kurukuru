@@ -1509,6 +1509,7 @@ Scripts and output are on that machine, in `/srv/kurukuru/logs/0.2.0/` and
 | 1. Reboot with two VMs running | fail, as the first | **Both VMs powered off** 1.8 s after the user manager began to stop, and both logs end in `reboot: Power down`. The manager still ran out of its 5 s, and Kurukuru's own processes were killed | **VMs clean, prediction wrong**, one run. Not evidence that it is safe |
 | 2. Stop, then start at once, with an SSH session open | 10 of 10, though a plain `bind()` would be refused | **10 of 10** on the same port. A plain bind was refused after all ten stops, with 3 to 5 `TIME_WAIT` sockets on the port. Start took 11.3 to 11.6 s | **Pass.** Finding 27's fix holds |
 | 3. Install from the wheel | none written | One full run from a pipx install: launch, SSH, browser console, stop, start, snapshot, restore, terminate. No step failed | **Pass**, once |
+| 3. The same, as the background service | all pass, 3 of 3 | Every step passed in 3 of 3 runs. A service restart left the VM running, with the same pid, 3 of 3 | **Pass** |
 | 4. Desktop audio left alone | no PipeWire or bus connection, no `audio-*` module | None on any of 21 QEMU processes, with PipeWire running on the host | **Pass.** Finding 34's fix holds |
 
 **Item 1** was two real logouts from the desktop, then a reboot. Logging out with
@@ -1558,8 +1559,16 @@ default audio by itself. It detected nothing and proved nothing.
 - After the restore, the file written before the snapshot was there and the one
   written after it was not. Terminate left no instance directory and no QEMU
   process.
-- **Not covered:** the backend was started with `kurukuru serve`, not as the
-  systemd service. pipx came from PyPI into a private directory, not from apt.
+- That run started the backend with `kurukuru serve`. It was repeated **as the
+  systemd service** later the same day: a wheel with the code of `c60256a`, put in
+  place by its own `kurukuru service install`, on an empty state directory with
+  the base image copied in. Three runs, each with a `systemctl --user restart`
+  while the VM was up. The service logged no warning or error.
+- `kurukuru service uninstall` then removed the unit, left the keys and other
+  files byte-identical and the account in the database, and printed how to undo
+  the longer stop limit.
+- **Not covered:** a logout or reboot with the pipx install; item 1 used the
+  checkout, with the same code. pipx came from PyPI into a private directory, not from apt.
 
 ### Found by running
 
