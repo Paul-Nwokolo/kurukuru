@@ -39,6 +39,9 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
+- **Install or upgrade on Windows with one command**, given in the README. It
+  checks the download before running it, and stops if a VM is running
+  (DECISIONS #87).
 - **Viewer accounts: they can look at everything and change nothing.** Add one
   in Settings or with `kurukuru auth user add NAME`. A viewer cannot open a
   console or read an instance's user-data. Existing accounts keep full control.

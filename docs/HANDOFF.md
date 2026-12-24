@@ -22,7 +22,7 @@ Both laptops work at the same time. Take only what is in your own column.
 | | Linux laptop | Windows laptop |
 |---|---|---|
 | Task | LINUX_LAPTOP_TESTS items 1 to 4 | ROADMAP item 4: install without Python |
-| Branch | `linux-0.2.0-tests` | `feat/install-without-python` (suggested) |
+| Branch | `linux-0.2.0-tests` | `feat/one-line-install`; needs only its pull request merged |
 | After that | Stop two tests in `test_cli.py` reading the real installed service, on a `fix/` branch | ROADMAP item 5: explain the memory figures, on its own branch |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
