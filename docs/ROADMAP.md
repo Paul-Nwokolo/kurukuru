@@ -54,22 +54,10 @@ replaces. And `irm ... | iex` asks people to pipe a URL into a shell, so the
 script wants to be short enough to read and served from somewhere the project
 controls.
 
-### 5. Say what the resource footprint actually is
+### 5. ~~Say what the resource footprint actually is~~ — done
 
-**Low priority, raised by a real user.** The first external installer reported
-the memory use as alarming. The number shown was a 106 MB working set, which is
-ordinary for a background service — but they had also been given a 2.2 TB
-*virtual memory* figure by an AI assistant, which is address-space reservation
-and normal for any modern process, and had no way to tell which number meant
-what.
-
-Nothing is wrong with the product here. The gap is that Settings and `doctor`
-report raw process statistics and leave the interpreting to the reader, and raw
-process statistics are exactly the thing a non-specialist cannot interpret. A
-plain sentence — "typically under 150 MB while idle" — turns a number that
-needs expertise into one that does not.
-
-Worth measuring before writing, so the figure is a fact rather than a guess.
+It was not shown anywhere, so people read Task Manager. Settings and `doctor` now
+give the program's own memory and the VMs' separately.
 
 ### 6. ~~Narrow the Linux/KVM open questions on CI's nested KVM~~ — overtaken
 

@@ -51,6 +51,9 @@ Design decisions behind these changes are recorded in
   in the dashboard and by `kurukuru events`, whose ACTOR column is now BY
   (DECISIONS #84).
 
+- **Memory use, in words.** Settings and `doctor` show how much Kurukuru itself
+  uses and how much your running VMs use, separately.
+
 ### Changed
 
 - The Windows reboot watchdog runs only on Windows hosts (DECISIONS #78).

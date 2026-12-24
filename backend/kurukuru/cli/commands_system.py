@@ -28,6 +28,7 @@ from kurukuru.cli.client import ApiClient
 from kurukuru.cli.errors import CliError, ExitCode
 from kurukuru.cli.formats import format_bytes, format_memory
 from kurukuru.cli.naming import CLI_NAME, cli_version, env_var
+from kurukuru.product import PRODUCT_NAME
 from kurukuru.cli.output import Output
 from kurukuru.cli.support import client_of, config_of
 
@@ -759,6 +760,20 @@ def _backend_checks(client: ApiClient) -> list[Check]:
             f"v{api.get('version', '?')} on Python {data.get('python', '?')}",
         )
     )
+
+    # Absent from a backend older than 0.2.0, or when it could not be measured.
+    memory = data.get("memory")
+    if memory:
+        count = memory["vm_count"]
+        vms = (
+            f"; {count} running VM{'' if count == 1 else 's'} "
+            f"{'uses' if count == 1 else 'use'} {format_bytes(memory['vm_bytes'])}"
+            if count else "; no VMs running"
+        )
+        checks.append(Check(
+            "Memory", PASS,
+            f"{PRODUCT_NAME} itself uses {format_bytes(memory['kurukuru_bytes'])}{vms}",
+        ))
     return checks
 
 

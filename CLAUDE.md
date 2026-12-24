@@ -19,6 +19,20 @@ Published on GitHub and PyPI as `kurukuru`.
 | `docs/LINUX_LAPTOP_TESTS.md` | what is waiting to be tested on the second machine |
 | `docs/RELEASING.md` | the release procedure. Follow it exactly |
 
+## Two laptops, one project
+
+Another Claude session works on this repository at the same time. Before starting
+a task, and again before saying it is done, look at what it is doing:
+
+```bash
+git fetch -q --prune && gh pr list && git branch -r --sort=-committerdate | head
+git show origin/main:docs/HANDOFF.md      # then the same file on its newest branch
+```
+
+Say who has a task by pushing the change to the table in HANDOFF.md **before**
+starting it. An open pull request is a claim too: read its files first.
+A security problem that is not fixed yet is told to the maintainer, not pushed.
+
 ## Commands
 
 ```bash

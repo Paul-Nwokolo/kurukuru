@@ -215,3 +215,31 @@ def invalidate_cache() -> None:
     """Drop the cached reading — used after a launch changes commitments."""
     global _cache
     _cache = None
+
+
+def memory_in_use(session: Session) -> dict[str, int] | None:
+    """RAM held right now by this backend, and by the VMs it is running.
+
+    Kept apart because they answer different questions: one is what the program
+    costs, the other is memory the user chose to give away. None when it cannot
+    be measured, never a guess.
+    """
+    if psutil is None:
+        return None
+    try:
+        own = psutil.Process().memory_info().rss
+    except (psutil.Error, OSError):
+        return None
+
+    vms = count = 0
+    running = select(Instance).where(Instance.status == InstanceStatus.RUNNING)
+    for instance in session.exec(running).all():
+        try:
+            process = psutil.Process(instance.pid)
+            # The row outlives a crash, and the OS reuses pids.
+            if instance.pid and process.name().lower().startswith("qemu"):
+                vms += process.memory_info().rss
+                count += 1
+        except (psutil.Error, OSError):
+            continue
+    return {"kurukuru_bytes": own, "vm_bytes": vms, "vm_count": count}
