@@ -17,18 +17,19 @@ monthly bill, or a hypervisor GUI.
 [dark](docs/images/dashboard.png) too, and follows your system setting by
 default.</sub>
 
-**Windows only, today.** It runs on Windows 10 and 11 with hardware
-acceleration. Linux now has a packaged install — a pipx-installed wheel and a
-systemd user service, [INSTALL-LINUX.md](docs/INSTALL-LINUX.md) — but **no VM
-has been booted under KVM from it**, so that is a packaging milestone, not
-Linux support. macOS has code paths and nothing else. See
+**Windows is the supported platform, today.** It runs on Windows 10 and 11 with
+hardware acceleration. On Linux it installs as a Python package with a systemd
+user service, and it has run VMs under KVM on one real Ubuntu machine. That is
+not enough to call Linux supported:
+[INSTALL-LINUX.md](docs/INSTALL-LINUX.md) lists what has been shown and what has
+not. macOS has code paths and nothing else. See
 [Platform support](#platform-support).
 
-**One machine, one account, and an unsigned installer.** It manages VMs on the
-computer it runs on, for the person signed in to it: there is no remote mode,
-no second user, and nothing here is multi-tenant. Windows will warn about the
-unsigned build the first time you run it, which [Install](#install) explains
-before you meet it.
+**One machine, one owner, and an unsigned installer.** It manages VMs on the
+computer it runs on. There is no remote mode, and nothing here is multi-tenant:
+the owner controls everything, and any accounts they add can only look. Windows
+will warn about the unsigned build the first time you run it, which
+[Install](#install) explains before you meet it.
 
 ---
 
@@ -170,19 +171,12 @@ valid signature today, and which do not — are in
 |---|---|
 | **Windows 11** + Windows Hypervisor Platform | Validated. The reference platform |
 | **Ubuntu 24.04** (software emulation) | Validated: install, full VM lifecycle, SSH, console, ISO boot, image import, the CLI, and the test suite all pass |
-| **Ubuntu 24.04** + KVM | **Untested.** The code selects KVM and `-cpu host`, and neither has ever run |
-| **Linux packaging** (pipx + systemd user service) | **Packaging only.** The wheel installs, the backend serves the dashboard, state follows XDG, and `doctor` gives Linux advice — checked in CI on Ubuntu. Not one VM has been booted from this install path; the open questions are in [PORTABILITY.md](docs/PORTABILITY.md#phase-18--linux-packaging-without-kvm) |
+| **Ubuntu 26.04** + KVM | **Works on the one machine it was tried on**, with QEMU 10.2.1: launch, SSH, browser console, stop and start, snapshots, port forwards. Not claimed as supported |
+| **Linux packaging** (pipx + systemd user service) | **One full VM run** from a pipx install, started with `kurukuru serve`. Not yet run that way as the service. Ubuntu can cut VMs off at logout; see [INSTALL-LINUX.md](docs/INSTALL-LINUX.md) |
 | **macOS / HVF** | **Untested.** Code paths exist; nobody has run them |
 
-The Linux validation ran on a host with no hardware virtualization available
-(a cloud guest without nested virt), so everything there ran under TCG software
-emulation — boots take minutes rather than seconds. That is a property of the
-test host, not of Linux. What it means in practice is that the KVM-specific
-choices are still unexercised: **acceleration under `/dev/kvm`, `-cpu host`,
-and whether the console renders on the default `std` display under KVM.**
-
-What that run did settle, and what it found — including three defects that were
-never platform-specific and had survived nine phases on a developer machine —
+The Ubuntu 24.04 run had no hardware virtualization, so its boots took minutes.
+Under KVM a VM is up in about 14 seconds. What each run settled and what it found
 is in [docs/PORTABILITY.md](docs/PORTABILITY.md).
 
 - **VM lifecycle over HTTP** — `POST /instances` returns 202 immediately and
@@ -555,8 +549,9 @@ The short version is under [Honest limitations](#honest-limitations); in full:
   it means credentials and VM framebuffers cross the wire in the clear. Put a
   reverse proxy in front of it and terminate TLS there. See
   [docs/SECURITY.md](docs/SECURITY.md).
-- **Windows-validated only.** Other platforms are unexercised. (That is the
-  *host*. Windows **guests** are a separate matter — see below.)
+- **Supported on Windows only.** Linux has been run on one real machine, macOS
+  never. (That is the *host*. Windows **guests** are a separate matter — see
+  below.)
 - **Linux guests are the well-trodden path.** Windows 10 has completed an
   install and passed the post-install scorecard; it is one install rather than a
   body of evidence, and Windows Server has not got there. See

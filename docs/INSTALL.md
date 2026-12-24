@@ -205,6 +205,12 @@ installer asks you to remove it first.
 Verified end to end: installing 0.1.1 over a running 0.1.0 preserved the
 account, the running instance, every database row and the VM's disk.
 
+For 0.2.0, the data was checked without the installer, once, on Windows 11: a VM
+created by the published 0.1.5 kept running while the new version took over.
+Its files, the sign-in and the event history were all there, and it could be
+stopped, snapshotted and started again. A copy of the old database was kept in
+`backups`.
+
 ### Upgrading from a pre-Kurukuru install
 
 If you used this when it was called *Local IaaS*, your data is in
