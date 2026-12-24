@@ -4,7 +4,7 @@ Everything in this project was written and validated on Windows 11. This is the
 record of where that shows: every place the code assumed its host, what the
 assumption would have done on Linux, and what was changed.
 
-**Status: Parts A and B complete; Phase 18 packaging built; the [Phase 19 KVM scorecard](#phase-19--the-kvm-scorecard-on-bare-metal) ran on bare metal, all eight questions answered, with findings 27, 28, 30–36 and 38 since fixed for 0.2.0 (Phase 20, DECISIONS #80–82); Linux still not claimed as working.** Part A was a static audit on the Windows
+**Status: Parts A and B complete; Phase 18 packaging built; the [Phase 19 KVM scorecard](#phase-19--the-kvm-scorecard-on-bare-metal) ran on bare metal, all eight questions answered, with findings 27, 28, 30–36 and 38 since fixed for 0.2.0 (Phase 20, DECISIONS #80–82) and [checked there again for 0.2.0](#020-on-bare-metal); Linux still not claimed as working.** Part A was a static audit on the Windows
 dev machine; Part B ran the whole thing on Ubuntu 24.04. Both are recorded
 here — Part A's findings first, then [what the live run
 found](#part-b--live-validation-on-linux), which includes three defects the
@@ -1492,6 +1492,60 @@ Phase 19.
   is not needed to scope the watchdog.
 
 ---
+## 0.2.0 on bare metal
+
+The same machine as Phase 19: Ubuntu, KVM, QEMU 10.2.1, Python 3.14.4, on
+2026-12-24, at commit `9feacb2`. These are items 2 to 4 of
+[LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md); item 1, a real logout and
+reboot, has not been run. Predictions were written before items 2 and 4 ran.
+Scripts and output are on that machine, in `/srv/kurukuru/logs/0.2.0/` and
+`/srv/kurukuru/wheel-0.2.0/`.
+
+| Item | Predicted | Measured | Verdict |
+|---|---|---|---|
+| 2. Stop, then start at once, with an SSH session open | 10 of 10, though a plain `bind()` would be refused | **10 of 10** on the same port. A plain bind was refused after all ten stops, with 3 to 5 `TIME_WAIT` sockets on the port. Start took 11.3 to 11.6 s | **Pass.** Finding 27's fix holds |
+| 3. Install from the wheel | none written | One full run from a pipx install: launch, SSH, browser console, stop, start, snapshot, restore, terminate. No step failed | **Pass**, once |
+| 4. Desktop audio left alone | no PipeWire or bus connection, no `audio-*` module | None on any of 21 QEMU processes, with PipeWire running on the host | **Pass.** Finding 34's fix holds |
+
+**Item 2** was run twice, ten cycles each, and both runs passed. Only the second
+is counted. In the first, the script's "session is open" check could match the
+ssh command line the CLI prints, and one cycle recorded no open connection at
+the stop. The second required a line printed by the guest.
+
+**Item 4** has a control: QEMU with Kurukuru's display arguments but without
+`-audiodev none` connected to both PipeWire and the session bus, 3 of 3, and
+with it 0 of 3. A first control passed `-nodefaults`, which turns off QEMU's
+default audio by itself. It detected nothing and proved nothing.
+
+**Item 3** is the first time a VM has booted under KVM from a pipx install.
+
+- The first launch took 56 s on an empty state directory, including the 580 MB
+  base image, whose log line reads `matches Canonical's signed checksum`.
+- The console was driven by `tools/console_probe.py` in headless Chromium 156.
+  All 17 typed characters arrived in order.
+- After the restore, the file written before the snapshot was there and the one
+  written after it was not. Terminate left no instance directory and no QEMU
+  process.
+- **Not covered:** the backend was started with `kurukuru serve`, not as the
+  systemd service. pipx came from PyPI into a private directory, not from apt.
+
+### Found by running
+
+40. **`auth init` refuses a second install made on purpose** — **degrades** —
+    *open*.
+    - Finding 31's fix refuses when the installed service uses another state
+      directory. It refuses even when `KURUKURU_STATE_DIR` names the other
+      directory explicitly, and there is no way to say it is meant.
+    - So a scratch instance, which CONTRIBUTING asks for, cannot get an account
+      on a machine whose service sets its own state directory. Item 3 got past
+      it by hiding the user manager from that one command.
+41. **Two tests read the real installed service** — **breaks the suite** —
+    *open*.
+    - `test_init_refuses_when_an_account_already_exists` and
+      `test_reset_password_names_the_store_it_changed` ask systemd for the
+      installed service's state directory. They fail on any machine whose
+      service sets one, and pass with `systemctl` hidden.
+
 ## Guiding rule, and where it was applied
 
 The brief's rule was to prefer genuinely portable code over branching, and to

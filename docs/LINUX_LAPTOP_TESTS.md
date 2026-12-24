@@ -24,7 +24,7 @@ evidence files under `/srv/kurukuru/logs/`.
 ## Setup
 
 ```bash
-git fetch && git switch phase-20-0.1.6
+git switch main && git pull
 cd backend && .venv/bin/pip install -e . && .venv/bin/python -m pytest -q
 kurukuru service install     # needed: the service file changed
 kurukuru service status      # must not warn about an older unit
@@ -33,6 +33,10 @@ kurukuru service status      # must not warn about an older unit
 `/srv/kurukuru` and the `~/.local/share/kurukuru` store that Phase 19 kept as
 proof of finding 31 can stay as they are. Rename them aside if they are in the
 way; do not delete them.
+
+**Items 2, 3 and 4 passed on 2026-12-24**: see
+[PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). Item 1 is open, and so is
+item 3 with the backend running as the service.
 
 ## 1. A real logout and a real reboot shut VMs down cleanly
 

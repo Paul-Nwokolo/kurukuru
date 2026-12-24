@@ -2,11 +2,9 @@
 
 > **Linux is not a supported platform yet.** This is a packaging milestone:
 > Kurukuru installs on Linux as a Python package, runs its backend as a
-> systemd user service, and serves the dashboard. **No VM has been booted under
-> KVM from this install path.** Until a host with `/dev/kvm` has run the full
-> scorecard — launch, boot, console, SSH, stop and start, reboot — treat
-> everything below as the way to install a program whose central feature is
-> unverified on this platform. [What has and has not been verified](#what-has-and-has-not-been-verified)
+> systemd user service, and serves the dashboard. VMs have been run under KVM
+> from this install path once, on one machine, and a real logout and host reboot
+> have not been tested on this version. Treat it as unproven until they have. [What has and has not been verified](#what-has-and-has-not-been-verified)
 > is at the end, item by item.
 
 ## Requirements
@@ -248,12 +246,12 @@ Database backups live inside that directory, so removing it removes them too.
 | `service uninstall` and `pipx uninstall` leave the data untouched | WSL2 | Yes — fingerprint identical |
 | `loginctl enable-linger` needs root | WSL2 | Yes — without sudo it fails ("No such device or address") |
 | Lingering keeps the service running after the last session ends | WSL2 | **Not establishable under WSL**: WSL stops the whole distribution when the last window closes, with or without lingering. Needs a real machine |
-| **Any VM launched under KVM from this install** | needs bare metal | **Never** |
+| A VM launched under KVM from this install: SSH, console, stop, start, snapshot, restore, terminate | Bare metal, Ubuntu, QEMU 10.2.1, pipx install of the wheel, started with `kurukuru serve` | Yes, one full run — [PORTABILITY](PORTABILITY.md#020-on-bare-metal). As the background service: not yet |
 
 ### Open questions — need a host with `/dev/kvm`
 
 *Answered on bare metal in Phase 19: see the [scorecard](PORTABILITY.md#phase-19--the-kvm-scorecard-on-bare-metal).
-Linux is still not claimed as working, and no VM has yet been launched from a
+Linux is still not claimed as working. A VM has since been launched from a
 pipx install. The list is kept as it was asked.*
 
 WSL2 cannot answer these honestly (nested virtualization under Hyper-V is
