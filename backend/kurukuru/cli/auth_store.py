@@ -90,7 +90,7 @@ def save(token: str, api_url: str, settings=None) -> tuple[Path, bool, str]:
     return says so plainly so the CLI can warn instead of congratulating.
     """
     path = token_path(settings)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     # Created empty and hardened *before* the secret goes in, so there is no
     # window in which the token exists in a world-readable file.

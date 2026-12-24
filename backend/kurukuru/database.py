@@ -21,6 +21,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from kurukuru.config import Settings, get_settings
 from kurukuru.product import CLI_NAME, DATABASE_LEAF, LEGACY_CLI_NAME
+from kurukuru.state_permissions import protect_database, protect_state
 
 #: The stem automatic backups are named with. The command name rather than
 #: the distribution name: it is what the user types and what the docs spell.
@@ -544,8 +545,10 @@ def backup_database_file(
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     try:
-        directory.mkdir(parents=True, exist_ok=True)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         destination = _unique_backup_path(directory, stamp)
+        # Before the copy, so it is never readable by anyone else, even briefly.
+        protect_database(destination)
         origin = sqlite3.connect(str(source))
         try:
             copy = sqlite3.connect(str(destination))
@@ -719,7 +722,7 @@ def ensure_database_directory(engine_in_use: Engine) -> None:
     if path is None or path.parent == Path(""):
         return
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     except OSError as exc:
         logger.error("Cannot create the database directory %s: %s", path.parent, exc)
 
@@ -815,6 +818,15 @@ def init_db() -> None:
     # simply stop finding it.
     ensure_database_directory(engine)
     relocate_legacy_database(get_settings(), engine)
+
+    # After anything that moves files, and before the first connection. The
+    # directories only when this engine is the configured one, for the reason
+    # backup_database gives.
+    database = _engine_file(engine)
+    if database is not None:
+        if database == get_settings().database_path:
+            protect_state(get_settings())
+        protect_database(database)
 
     SQLModel.metadata.create_all(engine)
     _apply_additive_migrations()
