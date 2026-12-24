@@ -12,7 +12,7 @@ the installer places a copy of it beside the binaries it describes.
 | | |
 |---|---|
 | **Pinned version** | 11.1.0 (tagged release, 11 August 2026) |
-| **Windows build** | `qemu-w64-setup-20260811.exe` from <https://qemu.weilnetz.de/w64/> |
+| **Windows build** | `qemu-w64-setup-20260811.exe` from <https://qemu.weilnetz.de/w64/2026/> |
 | **Primary licence** | GNU General Public License, version 2 |
 | **Also present** | LGPL 2.1, and BSD-family licences for the bundled EDK2 firmware |
 | **Licence texts** | `qemu/COPYING`, `qemu/COPYING.LIB`, `qemu/share/edk2-licenses.txt` inside the install directory |

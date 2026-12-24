@@ -179,6 +179,16 @@ def test_the_pin_matches_what_the_product_claims_to_support():
     assert PINNED_QEMU_VERSION == Settings().qemu_version_max_tested
 
 
+def test_qemu_is_fetched_from_where_it_stays():
+    """``/w64/`` keeps only the newest builds. The pinned one was dropped from
+    it, and the first build of 0.2.0 stopped with a 404."""
+    folder, name = build_installer.QEMU_INSTALLER_URL.rsplit("/", 1)
+    year = name.removeprefix("qemu-w64-setup-")[:4]
+    assert folder == f"https://qemu.weilnetz.de/w64/{year}"
+    notices = (build_installer.REPO / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+    assert f"`{name}` from <{folder}/>" in notices
+
+
 def test_qemu_licences_are_not_optional():
     """Named in the collection list, so forgetting them fails the build."""
     from build_installer import QEMU_LICENCES
