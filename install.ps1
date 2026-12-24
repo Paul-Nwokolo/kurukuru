@@ -56,7 +56,11 @@
         Invoke-WebRequest "$releases/download/v$version/$name.sha256" -OutFile "$setup.sha256" -UseBasicParsing
 
         $expected = ((Get-Content "$setup.sha256" -Raw).Trim() -split '\s+')[0]
-        $actual = (Get-FileHash $setup -Algorithm SHA256).Hash
+        # Not Get-FileHash: Windows PowerShell loses it when it is started from
+        # something running under PowerShell 7.
+        $file = [IO.File]::OpenRead($setup)
+        try { $actual = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($file)) -replace '-' }
+        finally { $file.Dispose() }
         if ($expected -notmatch '^[0-9a-fA-F]{64}$' -or $actual -ne $expected) {
             throw 'The download does not match its published checksum. Nothing was installed. Try again; if it repeats, please report it.'
         }

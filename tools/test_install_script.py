@@ -6,6 +6,9 @@ for, because the machine running this may have a VM of its own up. The
 "installer" is a copy of a harmless Windows program that rejects the arguments,
 so "it was run" and "it was not" give different errors.
 
+In CI these start Windows PowerShell from under PowerShell 7, which hides some of
+its cmdlets. That is how Get-FileHash turned out not to be safe to use.
+
 The real installer is run for real by the ``one-line-install`` job in verify.yml.
 """
 
