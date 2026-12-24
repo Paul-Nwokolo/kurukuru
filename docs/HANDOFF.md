@@ -21,10 +21,10 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing claimed; #10 waits for the maintainer to merge it | Nothing claimed |
-| Branch | `fix/user-manager-stop-limit` | None |
-| Done | Items 1 to 4 run, except a Windows guest in item 1. All pass, item 1 with the fix in #10; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer |
-| After that | LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) and item 3 as the service | Nothing claimed |
+| Now | LINUX_LAPTOP_TESTS item 3 as the background service | Nothing claimed |
+| Branch | `docs/wheel-service-test` | None |
+| Done | Items 1 to 4 run, except a Windows guest in item 1. All pass, item 1 with the fix of #10; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer |
+| After that | LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) | Nothing claimed |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
 Shared by both, so keep edits small and pull first: this file, `CHANGELOG.md`,
@@ -61,5 +61,5 @@ that laptop runs from the checkout, so what is checked out is what is tested.
 ## Waiting for the maintainer
 
 - When to release 0.2.0. #7 is a security fix that 0.1.5 users do not have yet.
-  Item 1 found that Ubuntu can kill VMs at logout; #10 fixes it.
+  Item 1 found that Ubuntu can kill VMs at logout; fixed in #10.
 - macOS has never been run. It needs a Mac to test on before anything is claimed.
