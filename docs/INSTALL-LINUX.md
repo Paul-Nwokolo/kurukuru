@@ -173,6 +173,11 @@ mv ~/.local/share/kurukuru/{kurukuru.env,cli.toml} ~/.config/kurukuru/ 2>/dev/nu
 systemctl --user start kurukuru.service
 ```
 
+From 0.2.0 only your account can read the state directory: it is 0700, and the
+database, its backups, VM disks and logs inside it are 0600. Each start repairs
+an older install. **Up to 0.1.5 they were left readable by other accounts** if
+the folders above allowed it, and this page wrongly said the database was not.
+
 `KURUKURU_STATE_DIR` overrides all of this. (Why: [DECISIONS.md](DECISIONS.md) #69.)
 
 ## Upgrade
@@ -235,7 +240,8 @@ Database backups live inside that directory, so removing it removes them too.
 | `doctor` names the distribution's QEMU package and no Windows-only advice | GitHub Ubuntu runner; tests on every platform | See CI |
 | The backend and tools suites on Linux, with every skip listed | GitHub Ubuntu runner | See CI: `backend + tools (Linux, no KVM)` |
 | pipx install of the wheel; `kurukuru version` reports the loaded framework | WSL2, Ubuntu 24.04.5, pipx 1.4.3, Python 3.12.3, on ext4 under `~` | Yes |
-| State under `~/.local/share/kurukuru` only; state dir, `keys/`, private key, database and CLI token all owner-only (0700/0600); public key 0644 | WSL2, ext4 | Yes — measured on ext4, never on `/mnt/c` |
+| State under `~/.local/share/kurukuru` only; `keys/`, private key and CLI token owner-only (0700/0600) | WSL2, ext4 | Yes — measured on ext4, never on `/mnt/c` |
+| State directory 0700; database, `-wal`, `-shm`, backups, VM disks and logs owner-only | Bare metal, Ubuntu, ext4, umask 0002, with a VM running under KVM | From 0.2.0: yes, on an install whose files an older build had left open. **Up to 0.1.5: no**, though this table said yes for the database |
 | `service install`: unit written with an absolute `ExecStart` and `KillMode=process`, enabled, started; dashboard served from the wheel | WSL2, systemd 255 | Yes |
 | `service status`, `journalctl --user -u kurukuru.service`, `kurukuru restart` (new MainPID, waits for the backend) | WSL2 | Yes |
 | An enabled service starts by itself when the user manager starts | WSL2: distribution stopped, then booted | Yes — up 4 s after boot, health 200, untouched |

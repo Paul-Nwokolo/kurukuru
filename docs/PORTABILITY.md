@@ -1532,7 +1532,7 @@ default audio by itself. It detected nothing and proved nothing.
 ### Found by running
 
 40. **`auth init` refuses a second install made on purpose** — **degrades** —
-    *open*.
+    *fixed in #8*.
     - Finding 31's fix refuses when the installed service uses another state
       directory. It refuses even when `KURUKURU_STATE_DIR` names the other
       directory explicitly, and there is no way to say it is meant.
@@ -1540,11 +1540,20 @@ default audio by itself. It detected nothing and proved nothing.
       on a machine whose service sets its own state directory. Item 3 got past
       it by hiding the user manager from that one command.
 41. **Two tests read the real installed service** — **breaks the suite** —
-    *open*.
+    *fixed in #8*.
     - `test_init_refuses_when_an_account_already_exists` and
       `test_reset_password_names_the_store_it_changed` ask systemd for the
       installed service's state directory. They fail on any machine whose
       service sets one, and pass with `systemctl` hidden.
+
+42. **Ubuntu gives the user manager 5 s to stop, not 120** — **breaks** the
+    clean shutdown of DECISIONS #82, by reading; item 1 is the test — *open*.
+    - systemd's own `user@.service` says `TimeoutStopSec=120s`. Ubuntu's systemd
+      package ships `/usr/lib/systemd/system/user@.service.d/timeout.conf`, which
+      sets 5. `systemctl show user@$(id -u) -p TimeoutStopUSec` prints `5s`.
+    - DECISIONS #82 gives guests 75 s inside an assumed 120, and put the 5 s it
+      saw under WSL down to WSL. It is more likely this file.
+    - The 20 stops of item 2 took 4.3 to 17.4 s. Six took under 5 s.
 
 ## Guiding rule, and where it was applied
 

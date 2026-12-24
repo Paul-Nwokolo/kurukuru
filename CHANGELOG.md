@@ -13,6 +13,18 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Security
+
+- **On Linux, other accounts on the same machine could read Kurukuru's data**,
+  where the folders above it allowed that: the database, which holds password
+  hashes, and its backups; VM disks and logs; and each VM's setup files, which
+  include its user-data. Affects every version up to 0.1.5. The private key and
+  the CLI token were always protected, and Windows is not affected. Starting
+  this version closes all of it to your account only. **If other people have
+  accounts on the machine, change your Kurukuru password, and any password you
+  put in user-data.** Copies of the database you made elsewhere are not changed
+  (DECISIONS #88).
+
 ### Fixed
 
 - **Starting a VM soon after stopping it no longer fails on Linux** with "in
@@ -28,7 +40,8 @@ Design decisions behind these changes are recorded in
   use by another process". Hyper-V and WSL set ports aside and move them at
   every reboot, so a VM's port can become unavailable with nothing using it.
 - `auth init` and `auth reset-password` say which database they changed, and
-  refuse when the installed Linux service uses a different one.
+  refuse when the installed Linux service uses a different one, unless
+  `KURUKURU_STATE_DIR` names it for that command.
 - VMs stopped while Kurukuru was not running are shown as Stopped within
   seconds of it starting, instead of as Running for 30.
 - VMs no longer open the host's audio system (DECISIONS #81).
@@ -39,6 +52,9 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
+- **Install or upgrade on Windows with one command**, given in the README. It
+  checks the download before running it, and stops if a VM is running
+  (DECISIONS #87).
 - **Viewer accounts: they can look at everything and change nothing.** Add one
   in Settings or with `kurukuru auth user add NAME`. A viewer cannot open a
   console or read an instance's user-data. Existing accounts keep full control.
@@ -50,6 +66,8 @@ Design decisions behind these changes are recorded in
 - **The event log records who asked**: the account, and which API token. Shown
   in the dashboard and by `kurukuru events`, whose ACTOR column is now BY
   (DECISIONS #84).
+- **Memory use, in words.** Settings and `doctor` show how much Kurukuru itself
+  uses and how much your running VMs use, separately.
 
 ### Changed
 

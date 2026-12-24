@@ -741,6 +741,8 @@ export interface Diagnostics {
     free_bytes: number | null
   }
   ssh_key: { present: boolean; private_key_path: string | null; error: string | null }
+  /** RAM in use now. Null when the backend could not measure it. */
+  memory: { kurukuru_bytes: number; vm_bytes: number; vm_count: number } | null
 }
 
 export async function getDiagnostics(): Promise<Diagnostics> {

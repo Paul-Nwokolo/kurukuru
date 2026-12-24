@@ -191,6 +191,10 @@ Going back to a version before 0.2.0 turns every viewer into a full
 administrator, because that version does not know about roles. Remove viewers
 first.
 
+**Other accounts on the machine are kept out of the state directory**, on Linux
+since 0.2.0 (decision 88). Root is not, and neither is anyone holding a copy you
+made elsewhere.
+
 **No protection from your own machine's processes.** A process running as you
 can read the CLI token file, the SSH private key and the database. This is the
 same boundary POSIX `0600` gives, and it is not a flaw in the file permissions —

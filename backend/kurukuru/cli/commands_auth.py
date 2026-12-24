@@ -65,17 +65,24 @@ def _prompt_new_password(out: Output) -> str:
         ) from exc
 
 
-def _require_the_services_store() -> None:
-    """Refuse to act on a store the installed service does not use."""
+def _require_the_services_store(out: Output) -> None:
+    """Refuse to act on a store the installed service does not use, unless
+    ``KURUKURU_STATE_DIR`` names it: a second install is a thing people make."""
     theirs = host_admin.service_store_mismatch()
     if theirs is None:
+        return
+    if host_admin.store_named_explicitly():
+        out.warn(f"KURUKURU_STATE_DIR names a different install from the "
+                 f"service's, which uses {theirs}. The service's account is "
+                 f"not affected.")
         return
     raise CliError(
         f"The installed service uses {theirs}, but this command would act on "
         f"{host_admin.store_path()}.",
         ExitCode.CONFLICT,
         hint="To act on the service's account, name its store: "
-             f"KURUKURU_STATE_DIR={shlex.quote(theirs)} {CLI_NAME} auth …",
+             f"KURUKURU_STATE_DIR={shlex.quote(theirs)} {CLI_NAME} auth …  "
+             "To act on another install on purpose, name that one instead.",
     )
 
 
@@ -91,7 +98,7 @@ def init(
     the leak documented in CONTRIBUTING.
     """
     out = Output(json_mode=False)
-    _require_the_services_store()
+    _require_the_services_store(out)
     if host_admin.account_exists():
         raise CliError(
             f"This install already has an account ({host_admin.store_path()}).",
@@ -125,7 +132,7 @@ def reset_password(
     afterwards.
     """
     out = Output(json_mode=False)
-    _require_the_services_store()
+    _require_the_services_store(out)
     if not host_admin.account_exists():
         raise CliError(
             f"This install has no account yet ({host_admin.store_path()}).", ExitCode.NOT_FOUND,

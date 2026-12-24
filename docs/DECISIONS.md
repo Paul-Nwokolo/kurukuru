@@ -4455,6 +4455,58 @@ packaging of the one before. The maintainer asked for fewer. The rules are in
 verified base image, which SemVer calls a minor release. Entries above that say
 "0.1.6" were written before this and mean the same release.
 
+## 87. One command to install on Windows, running the installer that exists
+
+**`install.ps1` fetches `Setup.exe` and runs it.** ROADMAP proposed unpacking a
+build into the user's profile. That would be a second kind of install, with its
+own upgrade, PATH, startup task and uninstall to get wrong, when the installer
+already needs no Python and no administrator.
+
+- **Served from `main`**, so it is reviewed like any other file and needs no
+  release to fix. It always installs the latest release.
+- **The checksum covers a damaged or incomplete download, not a forged one**:
+  both files come from the same GitHub release. Only code signing answers that
+  (#62). The script and INSTALL.md say so.
+- **SmartScreen does not appear**, because it acts on files a browser marked as
+  downloaded. INSTALL.md says that is not approval. Smart App Control is
+  unaffected and still blocks.
+- **It refuses while any QEMU is running.** The installer kills every one, which
+  its own window warns about and a silent run would not.
+- **Everything is in one script block**, so a download cut short does not parse.
+
+Tests run the real script against a local server; CI installs, upgrades and
+uninstalls the published release with it, in PowerShell 5.1 and 7.
+
+## 88. On Linux, the state directory is closed to everyone but its owner
+
+Only the private key and the CLI token were ever restricted. Everything else
+took the umask's word for it, and Ubuntu's is 0002. Measured on a bare-metal
+install on 2026-12-24: the state directory 0775, `kurukuru.db` and its `-wal`
+and `-shm` 0644, backups 0644, VM disks 0644, `seed.iso` and the QEMU logs 0664.
+What limited it was the directory above: Ubuntu's home directories are 0750, so
+the default location was closed there by accident. `/srv`, or a distribution
+with 0755 homes, was not. INSTALL-LINUX said the database had been measured as
+owner-only.
+
+- **Repaired at every start**, not only at creation, so upgrading fixes an
+  existing install. `init_db` does it, before the first connection, so
+  `kurukuru auth init` is covered too.
+- **A new database is created at 0600 before SQLite opens it.** SQLite copies
+  the database's mode to `-wal` and `-shm`, so they are right from the start.
+  Backups are created the same way.
+- **The backend runs with umask 077.** QEMU inherits it and creates the serial
+  log itself, and a repair at the next start would come too late.
+- **Permissions are only removed, and symlinks are not followed.** A disk
+  somebody linked elsewhere is theirs.
+- **The ISO directory is not walked.** It can be set to a folder of the user's
+  own. Under the state directory it is closed by its parent.
+- **A database outside the state directory** is closed itself; the folder it is
+  in is not Kurukuru's to change.
+- **Windows is unchanged**: mode bits mean nothing on NTFS, and the state
+  directory inherits its access list from the user's profile.
+
+Six breaks were made in a copy, one per rule, and each failed a test.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on
