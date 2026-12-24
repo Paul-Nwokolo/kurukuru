@@ -21,9 +21,9 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing until the maintainer chooses a fix for finding 42 | Upgrade a real 0.1.5 install, with a VM on it, to `main` on Windows. Bring the README up to date |
-| Branch | `linux-0.2.0-tests` | `docs/windows-ready-for-0.2.0` |
-| Done | Items 1 to 4 run, except a Windows guest in item 1. 2, 3 and 4 pass, 1 does not; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6) |
+| Now | Nothing until the maintainer chooses a fix for finding 42 | Nothing claimed |
+| Branch | `linux-0.2.0-tests` | `docs/windows-ready-for-0.2.0`; needs only its pull request merged |
+| Done | Items 1 to 4 run, except a Windows guest in item 1. 2, 3 and 4 pass, 1 does not; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer |
 | After that | That fix; LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) and item 3 as the service | Nothing claimed |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
