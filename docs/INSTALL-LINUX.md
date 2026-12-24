@@ -274,7 +274,7 @@ Database backups live inside that directory, so removing it removes them too.
 | `service uninstall` and `pipx uninstall` leave the data untouched | WSL2 | Yes — fingerprint identical |
 | `loginctl enable-linger` needs root | WSL2 | Yes — without sudo it fails ("No such device or address") |
 | Lingering keeps the service running after the last session ends | WSL2 | **Not establishable under WSL**: WSL stops the whole distribution when the last window closes, with or without lingering. Needs a real machine |
-| A VM launched under KVM from this install: SSH, console, stop, start, snapshot, restore, terminate | Bare metal, Ubuntu, QEMU 10.2.1, pipx install of the wheel, started with `kurukuru serve` and as the systemd service | Yes, one full run with `serve` and three as the service — [PORTABILITY](PORTABILITY.md#020-on-bare-metal). As the background service: not yet |
+| A VM launched under KVM from this install: SSH, console, stop, start, snapshot, restore, terminate | Bare metal, Ubuntu, QEMU 10.2.1, pipx install of the wheel, started with `kurukuru serve` and as the systemd service | Yes, one full run with `serve` and three as the service — [PORTABILITY](PORTABILITY.md#020-on-bare-metal). |
 
 ### Open questions — need a host with `/dev/kvm`
 

@@ -13,6 +13,8 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-24
+
 ### Security
 
 - **On Linux, other accounts on the same machine could read Kurukuru's data**,
@@ -24,6 +26,10 @@ Design decisions behind these changes are recorded in
   accounts on the machine, change your Kurukuru password, and any password you
   put in user-data.** Copies of the database you made elsewhere are not changed
   (DECISIONS #88).
+- The dashboard's `axios` (1.19.0 to 1.23.0) and `js-yaml` (5.2.3 to 5.6.1) are
+  updated past their published advisories. None was found to be exploitable
+  here: the `axios` ones need Node or a page already compromised, and `js-yaml`
+  only reads user-data you type yourself.
 
 ### Fixed
 
@@ -596,6 +602,7 @@ model is in [docs/SECURITY.md](docs/SECURITY.md).
 - **The installer is unsigned.** Windows SmartScreen will warn on first run.
   See the README for what the warning says and how to proceed.
 
+[0.2.0]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.2.0
 [0.1.5]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.1.5
 [0.1.4]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.1.4
 [0.1.3]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.1.3
