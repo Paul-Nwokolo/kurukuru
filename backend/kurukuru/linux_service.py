@@ -29,14 +29,21 @@ Two behaviours are stated here because the defaults would get them wrong:
   is, and only then sends each VM the ACPI shutdown ``kurukuru stop`` uses
   (DECISIONS #82).
 
-Only ``systemctl`` is called, always as an argument list with a timeout, and
-everything that decides *what* to do is pure so it is tested on any OS.
+* **That shutdown needs a limit only root can set.** systemd gives a user
+  manager 120 s to stop, but Ubuntu ships a drop-in cutting it to 5, and VMs
+  were killed at a real logout because of it. ``service install`` offers to
+  raise it for this one account (:func:`raise_manager_stop_limit`, DECISIONS #89).
+
+``systemctl`` is always called as an argument list with a timeout, ``sudo`` only
+to change that limit and only after asking, and everything that decides *what*
+to do is pure so it is tested on any OS.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -55,6 +62,13 @@ TEARDOWN_ACPI_SECONDS = 75
 #: systemd's limit on the unit's stop. Above the two figures together, so it is
 #: this code that gives up on a guest and terminates it, never systemd.
 UNIT_STOP_TIMEOUT_SECONDS = 100
+#: What the user manager itself needs, and systemd's own default for it: the
+#: unit's limit, then the backend's shutdown.
+MANAGER_STOP_SECONDS = 120
+SYSTEM_UNIT_DIR = Path("/etc/systemd/system")
+#: systemd applies drop-ins in order of file name, whichever directory they are
+#: in, and the last one wins. Ubuntu's is ``timeout.conf``; this must sort after.
+MANAGER_DROPIN_NAME = "zz-kurukuru.conf"
 DOCS_URL = "https://github.com/Paul-Nwokolo/kurukuru/blob/main/docs/INSTALL-LINUX.md"
 
 
@@ -218,6 +232,70 @@ def stop_vms_if_manager_is_stopping(
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
         stopped = list(pool.map(stop, names))
     return [name for name, ok in zip(names, stopped) if ok]
+
+
+_TIMESPAN_SECONDS = {"us": 1e-6, "ms": 1e-3, "s": 1, "min": 60, "h": 3600, "d": 86400, "w": 604800}
+
+
+def parse_timespan(text: str) -> float | None:
+    """Seconds in a duration as ``systemctl show`` prints it (``1min 30s``), or
+    None if it is not one. ``infinity`` is ``inf``."""
+    if text.strip() == "infinity":
+        return float("inf")
+    total, parts = 0.0, text.split()
+    for part in parts:
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)([a-z]+)", part)
+        if match is None or match[2] not in _TIMESPAN_SECONDS:
+            return None
+        total += float(match[1]) * _TIMESPAN_SECONDS[match[2]]
+    return total if parts else None
+
+
+def manager_stop_seconds(uid: int, *, runner=subprocess.run) -> float | None:
+    """How long systemd lets this user's manager take to stop, or None if it
+    does not say. Asked of the *system* manager, which owns ``user@.service``."""
+    command = ["systemctl", "show", f"user@{uid}.service", "--property=TimeoutStopUSec", "--value"]
+    try:
+        result = runner(command, capture_output=True, text=True,
+                        timeout=SYSTEMCTL_TIMEOUT_SECONDS, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return parse_timespan(result.stdout or "") if result.returncode == 0 else None
+
+
+def manager_dropin_path(uid: int, root: Path = SYSTEM_UNIT_DIR) -> Path:
+    """For ``user@<uid>``, not ``user@``: other accounts keep their own limit."""
+    return root / f"user@{uid}.service.d" / MANAGER_DROPIN_NAME
+
+
+def render_manager_dropin() -> str:
+    return f"""\
+# Written by `kurukuru service install`: time for running VMs to shut down
+# cleanly at logout or reboot. Delete this file to undo it.
+[Service]
+TimeoutStopSec={MANAGER_STOP_SECONDS}
+"""
+
+
+def raise_manager_stop_limit(uid: int, *, runner=subprocess.run) -> None:
+    """Write the drop-in with ``sudo`` and have systemd read it.
+
+    No timeout, unlike every other call here: ``sudo`` may be waiting for
+    somebody to type a password. It asks on the terminal, so stdin is free to
+    carry the file.
+    """
+    steps = [
+        (["sudo", "install", "-D", "-m", "644", "/dev/stdin", str(manager_dropin_path(uid))],
+         render_manager_dropin()),
+        (["sudo", "systemctl", "daemon-reload"], None),
+    ]
+    for command, text in steps:
+        try:
+            result = runner(command, input=text, text=True, check=False)
+        except OSError as exc:
+            raise ServiceError(f"Could not run sudo: {exc}") from exc
+        if result.returncode != 0:
+            raise ServiceError(f"`{' '.join(command)}` failed (exit {result.returncode}).")
 
 
 def unit_state_dir(*, runner=subprocess.run) -> str | None:

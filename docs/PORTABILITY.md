@@ -1534,9 +1534,9 @@ lingering off, the journal, abridged:
   13:26:24.1, both guests were off at 13:26:25.9, and at 13:26:29.3 the manager
   timed out and killed two `kurukuru` processes. The same two VMs had needed more
   than 5 s at the logout, 16 minutes earlier. Why they were quicker is not known.
-- **Not explained: Kurukuru was still running 3.4 s after both VMs were off.** The
-  line item 1 looks for, `User manager is stopping: shut down 2 VM(s)`, is
-  missing from the journal in both cases.
+- **Kurukuru was still running 3.4 s after both VMs were off**, and the line
+  item 1 looks for, `User manager is stopping: shut down 2 VM(s)`, is missing
+  from the journal in both cases. That was finding 43.
 - After the reboot the service started by itself and showed both VMs as Stopped.
 
 **Item 2** was run twice, ten cycles each, and both runs passed. Only the second
@@ -1579,7 +1579,17 @@ default audio by itself. It detected nothing and proved nothing.
       service sets one, and pass with `systemctl` hidden.
 
 42. **Ubuntu gives the user manager 5 s to stop, not 120** — **breaks** the
-    clean shutdown of DECISIONS #82 — *open*. Confirmed by a real logout, above.
+    clean shutdown of DECISIONS #82 — *fixed, DECISIONS #89*. Confirmed by a real
+    logout, above.
+    - With the limit raised, a real reboot passed, once: both guests powered off,
+      `User manager is stopping: shut down 2 VM(s)` is in the journal, and the
+      user manager stopped by itself in 2.9 s. Under 5 s, so the longer limit was
+      not needed.
+    - A real logout with it raised passed, once, with one guest made to take 15 s
+      to stop: off after 16.0 s, user manager stopped by itself after 16.9 s,
+      nothing killed. An earlier try does not count: the
+      next login came 9.3 s later, inside the 10 s logind waits before it stops
+      the user manager (`UserStopDelaySec`), so nothing was stopped.
     - systemd's own `user@.service` says `TimeoutStopSec=120s`. Ubuntu's systemd
       package ships `/usr/lib/systemd/system/user@.service.d/timeout.conf`, which
       sets 5. `systemctl show user@$(id -u) -p TimeoutStopUSec` prints `5s`.
@@ -1589,8 +1599,13 @@ default audio by itself. It detected nothing and proved nothing.
     - A reboot meets the same limit. In the one run made, both VMs powered off
       before it. That looks like timing: nothing else differed that is known.
     - The limit belongs to a system unit, so changing it needs root: a drop-in
-      in `/etc/systemd/system/user@.service.d/`. Whether Kurukuru should ask for
-      that, or stop VMs some other way, is not decided.
+      under `/etc/systemd/system/`, which `service install` now offers to write.
+43. **The shutdown helper waited for VMs that had already powered off** —
+    **slows** every logout — *fixed, DECISIONS #89*. An exited VM is a zombie
+    until the backend, its parent, collects it, and the helper read that as
+    running. Two idle guests under KVM, helper run by hand with the
+    backend alive: it returned 0 to 1 s after the last VM was off in 4 of 4 runs
+    (6.4 to 9.6 s in all), against 31 s after, 2 of 2, without the fix.
 
 ## Guiding rule, and where it was applied
 

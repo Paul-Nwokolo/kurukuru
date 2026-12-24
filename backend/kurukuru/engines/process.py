@@ -153,8 +153,12 @@ def _posix_pid_alive(pid: int) -> bool:
       with 0 and we fall through to the real check.
     * If it is not our child at all — the backend restarted and adopted the VM
       from ``runtime.json`` — ``waitpid`` raises ``ChildProcessError`` and we
-      fall through. Nothing is at stake there: a process we did not spawn is
-      reaped by init, so it can never be a zombie we would misread.
+      fall through.
+
+    That last case can still be a zombie, when the process asking is not the
+    backend that spawned the VM. The service's shutdown helper is one: it saw
+    VMs that had powered off as running until the backend's next look at them,
+    up to 30 s later, and waited. So a zombie is looked for by name as well.
 
     Windows has no equivalent problem: ``GetExitCodeProcess`` reports a
     terminated process as terminated whether or not anyone collected it.
@@ -165,7 +169,8 @@ def _posix_pid_alive(pid: int) -> bool:
             logger.debug("Reaped exited child pid %d", pid)
             return False
     except ChildProcessError:
-        pass  # not our child; init owns its exit status
+        if _is_zombie(pid):
+            return False  # exited; its own parent has yet to collect it
     except OSError as exc:
         logger.debug("waitpid(%d) failed: %s", pid, exc)
 
@@ -178,6 +183,16 @@ def _posix_pid_alive(pid: int) -> bool:
     except OSError as exc:
         return exc.errno != errno.ESRCH
     return True
+
+
+def _is_zombie(pid: int) -> bool:
+    """Whether Linux lists ``pid`` as exited but uncollected. False without /proc."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    # "pid (name) state ...", and the name may itself contain ") ".
+    return stat.rpartition(")")[2].split()[:1] == ["Z"]
 
 
 def terminate_pid(pid: int | None) -> bool:

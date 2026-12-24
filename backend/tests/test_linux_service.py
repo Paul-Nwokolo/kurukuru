@@ -199,8 +199,8 @@ def test_the_unit_calls_the_teardown_and_leaves_it_time():
     assert "\nExecStop=/home/ada/.local/bin/kurukuru service stop-vms-at-teardown\n" in unit
     assert f"\nTimeoutStopSec={svc.UNIT_STOP_TIMEOUT_SECONDS}\n" in unit
     # ACPI grace, then _force_off's terminate (5 s) and wait (10 s), inside the
-    # unit's limit; and that inside the 120 s systemd gives user@.service.
-    assert svc.TEARDOWN_ACPI_SECONDS + 15 < svc.UNIT_STOP_TIMEOUT_SECONDS < 120
+    # unit's limit; and that inside what user@.service is given.
+    assert svc.TEARDOWN_ACPI_SECONDS + 15 < svc.UNIT_STOP_TIMEOUT_SECONDS < svc.MANAGER_STOP_SECONDS
 
 
 def test_the_command_the_unit_names_exists():
@@ -232,3 +232,89 @@ def test_the_services_own_state_dir_is_read_from_systemd(shown, expected):
         return subprocess.CompletedProcess(command, 0, stdout=shown + "\n", stderr="")
 
     assert svc.unit_state_dir(runner=run) == expected
+
+
+# --------------------------------------------------------------------------- #
+# The user manager's own stop limit (PORTABILITY finding 42)
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("shown, seconds", [
+    ("5s\n", 5), ("2min", 120), ("1min 30s", 90), ("500ms", 0.5),
+    ("infinity", float("inf")), ("", None), ("soon", None),
+])
+def test_systemds_durations_are_understood(shown, seconds):
+    assert svc.parse_timespan(shown) == seconds
+
+
+def test_the_limit_is_read_from_the_system_manager():
+    def run(command, **kwargs):
+        assert "--user" not in command and "user@1000.service" in command
+        return subprocess.CompletedProcess(command, 0, stdout="5s\n", stderr="")
+
+    def absent(command, **kwargs):
+        raise FileNotFoundError("systemctl")
+
+    assert svc.manager_stop_seconds(1000, runner=run) == 5
+    assert svc.manager_stop_seconds(1000, runner=absent) is None
+
+
+def test_the_dropin_beats_ubuntus_and_covers_one_account():
+    """The last file name wins, across directories: a name before Ubuntu's
+    timeout.conf would be written, loaded and overridden."""
+    path = svc.manager_dropin_path(1000)
+    assert path.name > "timeout.conf"
+    assert path.parent.name == "user@1000.service.d"
+    assert f"\n[Service]\nTimeoutStopSec={svc.MANAGER_STOP_SECONDS}\n" in svc.render_manager_dropin()
+
+
+def test_raising_the_limit_writes_then_reloads_and_stops_at_a_failure():
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append((command, kwargs.get("input")))
+        return subprocess.CompletedProcess(command, code)
+
+    code = 0
+    svc.raise_manager_stop_limit(1000, runner=run)
+    assert [c[:2] for c, _ in calls] == [["sudo", "install"], ["sudo", "systemctl"]]
+    assert calls[0][0][-1] == str(svc.manager_dropin_path(1000))
+    assert calls[0][1] == svc.render_manager_dropin()
+
+    calls.clear()
+    code = 1
+    with pytest.raises(svc.ServiceError, match="failed"):
+        svc.raise_manager_stop_limit(1000, runner=run)
+    assert len(calls) == 1
+
+
+@pytest.fixture()
+def offer(monkeypatch):
+    """Runs the offer; returns (what was asked, what sudo was asked to do)."""
+    from kurukuru.cli import commands_service
+    from kurukuru.cli.output import Output
+
+    def run(limits, *, interactive=True, answer=True):
+        asked, raised, left = [], [], list(limits)
+        monkeypatch.setattr(commands_service.os, "getuid", lambda: 1000, raising=False)
+        monkeypatch.setattr(svc, "manager_stop_seconds", lambda uid: left.pop(0))
+        monkeypatch.setattr(svc, "raise_manager_stop_limit", raised.append)
+        monkeypatch.setattr(Output, "interactive", property(lambda self: interactive))
+        monkeypatch.setattr(commands_service.typer, "confirm",
+                            lambda text, **kw: asked.append(text) or answer)
+        commands_service._offer_stop_limit(Output())
+        return len(asked), raised
+    return run
+
+
+def test_the_limit_is_raised_only_when_short_and_only_if_agreed(offer):
+    assert offer([5, 120]) == (1, [1000])
+    assert offer([5], answer=False) == (1, [])
+    assert offer([5], interactive=False) == (0, []), "a script must not be left at a prompt"
+    assert offer([120]) == (0, [])
+    assert offer([None]) == (0, [])
+
+
+def test_a_limit_something_else_overrides_is_not_reported_as_raised(offer, capsys):
+    offer([5, 5])
+    shown = capsys.readouterr()
+    assert "still 5 s" in " ".join(shown.err.split())
+    assert "Raised" not in shown.out

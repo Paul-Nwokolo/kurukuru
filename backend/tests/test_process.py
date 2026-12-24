@@ -94,6 +94,28 @@ def test_an_adopted_vm_is_probed_not_reaped(as_posix, monkeypatch):
     assert process_module.pid_alive(4242) is True
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="needs /proc")
+def test_another_process_sees_an_exited_vm_as_dead():
+    """The service's shutdown helper is not the VMs' parent, the backend is.
+
+    A real zombie, asked about from a second process: it used to answer alive,
+    and the helper went on waiting for VMs that had already powered off.
+    """
+    child = subprocess.Popen([sys.executable, "-c", ""], stdout=subprocess.PIPE)
+    try:
+        child.stdout.read()  # end of file: it is exiting
+        ask = ("import sys, time; from kurukuru.engines.process import pid_alive\n"
+               "end = time.monotonic() + 5\n"
+               "while pid_alive(int(sys.argv[1])) and time.monotonic() < end: time.sleep(0.05)\n"
+               "print(pid_alive(int(sys.argv[1])))")
+        seen = subprocess.run([sys.executable, "-c", ask, str(child.pid)], capture_output=True,
+                              text=True, timeout=30, cwd=Path(__file__).parents[1])
+        assert seen.stdout.strip() == "False", seen.stderr
+    finally:
+        child.stdout.close()
+        child.wait()
+
+
 @posix_logic
 def test_a_vanished_pid_is_reported_dead(as_posix, monkeypatch):
     def fake_kill(pid: int, sig: int):
