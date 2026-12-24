@@ -4371,7 +4371,8 @@ after it takes up to 15, and the unit's limit is 100.
 - **On Ubuntu this does not work as decided.** Its systemd package cuts
   `user@.service` to 5 s. In a real logout under KVM on 2026-12-24 both VMs were
   asked to shut down and then killed before they had (PORTABILITY finding 42).
-  A reboot has not been measured.
+  In a reboot the same day both powered off in time, with the same limit running
+  out behind them.
 - **An existing install needs `kurukuru service install` again.** `service
   status` warns when the unit is the old one.
 - If the service was already stopped when you log out, nothing runs this.

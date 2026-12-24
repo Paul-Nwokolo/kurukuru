@@ -4,8 +4,8 @@
 > Kurukuru installs on Linux as a Python package, runs its backend as a
 > systemd user service, and serves the dashboard. VMs have been run under KVM
 > from this install path once, on one machine, and on Ubuntu
-> a real logout cut VMs off before they had shut down. A host reboot has not been
-> tested on this version. Treat it as unproven until those are settled. [What has and has not been verified](#what-has-and-has-not-been-verified)
+> a real logout cut VMs off before they had shut down. In one host reboot they shut
+> down in time. Treat it as unproven until that is settled. [What has and has not been verified](#what-has-and-has-not-been-verified)
 > is at the end, item by item.
 
 ## Requirements
@@ -228,7 +228,8 @@ Database backups live inside that directory, so removing it removes them too.
   they are asked to shut down instead, once `kurukuru service install` has been
   run again to update the service file; `kurukuru service status` tells you if
   that is still to do. **On Ubuntu, keep stopping them first**: it allows
-  5 seconds, and a real logout killed both test VMs before they had finished.
+  5 seconds, and a real logout killed both test VMs before they had finished. A
+  reboot has the same limit; in the one tried, both VMs made it.
 
 ## What has and has not been verified
 
