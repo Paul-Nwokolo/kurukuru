@@ -69,6 +69,9 @@ def service_store_mismatch() -> str | None:
     If the installed service runs on another, the password just set is for an
     install nobody is signing in to, and every line printed about it is true
     and useless (PORTABILITY finding 31).
+
+    Naming a store in the environment is not that mistake, so the caller lets it
+    through: see :func:`store_named_explicitly`.
     """
     import sys
     from pathlib import Path
@@ -83,6 +86,17 @@ def service_store_mismatch() -> str | None:
         return None
     ours = Path(get_settings().state_dir).expanduser().resolve()
     return None if Path(theirs).expanduser().resolve() == ours else theirs
+
+
+def store_named_explicitly() -> bool:
+    """Whether ``KURUKURU_STATE_DIR`` was set for this command.
+
+    The environment only. A ``.env`` file picked up from the current directory
+    can set it too, and that is a default somebody forgot, not a choice made now.
+    """
+    import os
+
+    return bool(os.environ.get("KURUKURU_STATE_DIR", "").strip())
 
 
 def account_exists() -> bool:

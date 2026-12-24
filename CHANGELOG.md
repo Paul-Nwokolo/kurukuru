@@ -28,7 +28,8 @@ Design decisions behind these changes are recorded in
   use by another process". Hyper-V and WSL set ports aside and move them at
   every reboot, so a VM's port can become unavailable with nothing using it.
 - `auth init` and `auth reset-password` say which database they changed, and
-  refuse when the installed Linux service uses a different one.
+  refuse when the installed Linux service uses a different one, unless
+  `KURUKURU_STATE_DIR` names it for that command.
 - VMs stopped while Kurukuru was not running are shown as Stopped within
   seconds of it starting, instead of as Running for 30.
 - VMs no longer open the host's audio system (DECISIONS #81).
