@@ -3,8 +3,9 @@
 > **Linux is not a supported platform yet.** This is a packaging milestone:
 > Kurukuru installs on Linux as a Python package, runs its backend as a
 > systemd user service, and serves the dashboard. VMs have been run under KVM
-> from this install path once, on one machine, and a real logout and host reboot
-> have not been tested on this version. Treat it as unproven until they have. [What has and has not been verified](#what-has-and-has-not-been-verified)
+> from this install path once, on one machine, and on Ubuntu
+> a real logout cut VMs off before they had shut down. A host reboot has not been
+> tested on this version. Treat it as unproven until those are settled. [What has and has not been verified](#what-has-and-has-not-been-verified)
 > is at the end, item by item.
 
 ## Requirements
@@ -224,9 +225,10 @@ Database backups live inside that directory, so removing it removes them too.
   another process". Wait a minute and start it again; nothing is lost.
 - **Logging out with lingering off, or restarting your user manager, kills
   running VMs outright.** Stop them first (`kurukuru stop <name>`). From 0.2.0
-  they are shut down cleanly instead, once `kurukuru service install` has been
+  they are asked to shut down instead, once `kurukuru service install` has been
   run again to update the service file; `kurukuru service status` tells you if
-  that is still to do.
+  that is still to do. **On Ubuntu, keep stopping them first**: it allows
+  5 seconds, and a real logout killed both test VMs before they had finished.
 
 ## What has and has not been verified
 

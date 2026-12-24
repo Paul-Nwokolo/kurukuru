@@ -35,13 +35,15 @@ proof of finding 31 can stay as they are. Rename them aside if they are in the
 way; do not delete them.
 
 **Items 2, 3 and 4 passed on 2026-12-24**: see
-[PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). Item 1 is open, and so is
-item 3 with the backend running as the service.
+[PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). **Item 1 failed its
+first step** (finding 42); its steps 2 to 4 are still to run. So is item 3 with
+the backend running as the service.
 
 ## 1. A real logout and a real reboot shut VMs down cleanly
 
 *Why there:* on this side it was tested with `systemctl --user exit` in WSL.
-A real logout goes through logind, with its own 120 s limit.
+A real logout goes through logind, with its own limit: 120 s in systemd, but
+**5 s on Ubuntu**.
 
 1. Lingering **off**, two Linux VMs running. Log out, wait two minutes, log in.
 2. Same, with lingering on: both VMs must still be running.

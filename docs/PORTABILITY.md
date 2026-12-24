@@ -1495,17 +1495,39 @@ Phase 19.
 ## 0.2.0 on bare metal
 
 The same machine as Phase 19: Ubuntu, KVM, QEMU 10.2.1, Python 3.14.4, on
-2026-12-24, at commit `9feacb2`. These are items 2 to 4 of
-[LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md); item 1, a real logout and
-reboot, has not been run. Predictions were written before items 2 and 4 ran.
+2026-12-24, at commit `9feacb2`. These are items 1 to 4 of
+[LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md). Item 1 ran at `666a258`, and
+only its first round: logging out with lingering on, and a real reboot, have not
+been run. Predictions were written before items 1, 2 and 4 ran.
 Scripts and output are on that machine, in `/srv/kurukuru/logs/0.2.0/` and
 `/srv/kurukuru/wheel-0.2.0/`.
 
 | Item | Predicted | Measured | Verdict |
 |---|---|---|---|
+| 1. Log out with lingering off, two VMs running | fail: killed at 5 s | **Both VMs killed** 5.1 s after the user manager began to stop. Neither log has `reboot: Power down` | **Fail**, one run. Finding 42 |
+| 1. Log out with lingering on; reboot | pass; fail | **Not run** | Open |
 | 2. Stop, then start at once, with an SSH session open | 10 of 10, though a plain `bind()` would be refused | **10 of 10** on the same port. A plain bind was refused after all ten stops, with 3 to 5 `TIME_WAIT` sockets on the port. Start took 11.3 to 11.6 s | **Pass.** Finding 27's fix holds |
 | 3. Install from the wheel | none written | One full run from a pipx install: launch, SSH, browser console, stop, start, snapshot, restore, terminate. No step failed | **Pass**, once |
 | 4. Desktop audio left alone | no PipeWire or bus connection, no `audio-*` module | None on any of 21 QEMU processes, with PipeWire running on the host | **Pass.** Finding 34's fix holds |
+
+**Item 1** was a real logout from the desktop. The journal, abridged:
+
+```
+13:09:51.158  systemd-logind: Session 3 logged out.
+13:10:01.177  systemd[1]: Stopping user@1000.service
+13:10:01.192  systemd --user: Stopping kurukuru.service
+13:10:06.295  user@1000.service: State 'stop-sigterm' timed out. Killing.
+13:10:06.295  user@1000.service: Killing process 195203 (qemu-system-x86) with signal SIGKILL.
+13:10:06.295  user@1000.service: Killing process 195215 (qemu-system-x86) with signal SIGKILL.
+```
+
+- **The request did reach the guests.** Both logs end at `Reached target System
+  Power Off`, last written at 13:10:04.8, about 1.5 s before the kill. These were
+  idle VMs with 1 GiB; a busy one would have been further from done.
+- `qemu-img check` found no errors on either disk. That checks the qcow2
+  container, not the guest's filesystem.
+- After login the service started by itself and showed both VMs as Stopped at
+  its first pass, 2 s after it was ready.
 
 **Item 2** was run twice, ten cycles each, and both runs passed. Only the second
 is counted. In the first, the script's "session is open" check could match the
@@ -1547,13 +1569,18 @@ default audio by itself. It detected nothing and proved nothing.
       service sets one, and pass with `systemctl` hidden.
 
 42. **Ubuntu gives the user manager 5 s to stop, not 120** — **breaks** the
-    clean shutdown of DECISIONS #82, by reading; item 1 is the test — *open*.
+    clean shutdown of DECISIONS #82 — *open*. Confirmed by a real logout, above.
     - systemd's own `user@.service` says `TimeoutStopSec=120s`. Ubuntu's systemd
       package ships `/usr/lib/systemd/system/user@.service.d/timeout.conf`, which
       sets 5. `systemctl show user@$(id -u) -p TimeoutStopUSec` prints `5s`.
     - DECISIONS #82 gives guests 75 s inside an assumed 120, and put the 5 s it
       saw under WSL down to WSL. It is more likely this file.
     - The 20 stops of item 2 took 4.3 to 17.4 s. Six took under 5 s.
+    - A reboot should meet the same limit, since it stops the same unit. Not
+      run.
+    - The limit belongs to a system unit, so changing it needs root: a drop-in
+      in `/etc/systemd/system/user@.service.d/`. Whether Kurukuru should ask for
+      that, or stop VMs some other way, is not decided.
 
 ## Guiding rule, and where it was applied
 

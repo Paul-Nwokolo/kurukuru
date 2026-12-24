@@ -4368,12 +4368,15 @@ after it takes up to 15, and the unit's limit is 100.
   `reboot: Power down`, `qemu-img check` clean.
 
 **Limits.**
-- Not measured through a real logout or reboot, nor under KVM. That is item 1 in
-  [the second laptop's list](LINUX_LAPTOP_TESTS.md).
+- **On Ubuntu this does not work as decided.** Its systemd package cuts
+  `user@.service` to 5 s. In a real logout under KVM on 2026-12-24 both VMs were
+  asked to shut down and then killed before they had (PORTABILITY finding 42).
+  A reboot has not been measured.
 - **An existing install needs `kurukuru service install` again.** `service
   status` warns when the unit is the old one.
 - If the service was already stopped when you log out, nothing runs this.
-- WSL gives the user manager 5 s, not 120, when it shuts a distribution down.
+- WSL gave the user manager 5 s, not 120, when it shut a distribution down.
+  Probably the same Ubuntu file, not WSL.
 
 **Also:** the first reconcile now runs 2 s after startup rather than 30, since
 every VM stopped this way was still listed as Running until it did.
