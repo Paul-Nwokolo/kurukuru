@@ -175,7 +175,10 @@ PINNED_QEMU_VERSION = "11.1.0"
 #: requirement exists to rule out. Verified by downloading it and installing
 #: it silently — ``/S /D=<dir>``, an NSIS installer — which yields
 #: ``QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)``.
-QEMU_INSTALLER_URL = "https://qemu.weilnetz.de/w64/qemu-w64-setup-20260811.exe"
+#:
+#: The address is the year's folder, not ``/w64/``: that one only keeps the
+#: newest few builds, and dropping this one stopped the 0.2.0 build with a 404.
+QEMU_INSTALLER_URL = "https://qemu.weilnetz.de/w64/2026/qemu-w64-setup-20260811.exe"
 QEMU_INSTALLER_SHA256 = (
     "f98a8aeb5f7faea9765b6dee28316c266cd179d80354a2fed8e50176f9a2e59f"
 )
@@ -363,7 +366,7 @@ def collect_qemu(source: Path, target: Path) -> Manifest:
         raise BuildError(
             f"No QEMU install at {source}.\n"
             f"Install the pinned build first:\n"
-            f"    https://qemu.weilnetz.de/w64/qemu-w64-setup-20260811.exe\n"
+            f"    {QEMU_INSTALLER_URL}\n"
             f"then pass --qemu with its install directory."
         )
 
