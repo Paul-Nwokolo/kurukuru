@@ -36,23 +36,10 @@ permissions per project.
 Against Canonical's signature, the strongest of the options considered here
 ([DECISIONS #83](DECISIONS.md)).
 
-### 4. An install path for a machine with no Python
+### 4. ~~An install path for a machine with no Python~~ — done
 
-`pip install kurukuru` covers "script-based" only for someone who already has
-Python. The people this tool is for often do not, and telling them to install a
-language runtime before they can install a VM manager is a strange first step.
-
-The shape other CLI tools use is a PowerShell one-liner that fetches a small
-script, which downloads the release artefact and unpacks it into the user's
-profile — no elevation, no runtime prerequisite. The pieces already exist: the
-release publishes a self-contained build and a SHA-256 beside it, and the
-installer needs no administrator rights.
-
-Two things to get right rather than fast. The script must verify the checksum
-it just downloaded, or it is a worse supply chain than the installer it
-replaces. And `irm ... | iex` asks people to pipe a URL into a shell, so the
-script wants to be short enough to read and served from somewhere the project
-controls.
+The installer already needed no Python; what was missing was one command to get
+it, `install.ps1` ([DECISIONS #87](DECISIONS.md)).
 
 ### 5. ~~Say what the resource footprint actually is~~ — done
 

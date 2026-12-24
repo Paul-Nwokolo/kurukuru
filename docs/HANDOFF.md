@@ -11,7 +11,7 @@ _Updated 2026-12-24, on the Windows laptop._
 ## Now
 
 - Published: **0.1.5**. Next: **0.2.0**. Nothing is tagged.
-- `main` has everything finished so far (pull request #3). Start new work with
+- `main` has everything finished so far (pull requests #3 to #5). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 

@@ -47,12 +47,22 @@ one would be a cost with no upside.
 
 ## Install
 
-Download the latest `Kurukuru-<version>-Setup.exe` from
-[Releases](https://github.com/Paul-Nwokolo/kurukuru/releases) and run it.
+Open PowerShell and paste this:
+
+```powershell
+irm https://raw.githubusercontent.com/Paul-Nwokolo/kurukuru/main/install.ps1 | iex
+```
+
+It downloads the latest installer, checks it against its published checksum, and
+runs it. [The script](install.ps1) is short; read it first if you like. Or
+download `Kurukuru-<version>-Setup.exe` from
+[Releases](https://github.com/Paul-Nwokolo/kurukuru/releases) and run it
+yourself.
+
 Nothing else is needed first — not Python, not QEMU. It installs into your own
 user profile and never asks for an administrator prompt.
 
-> **Windows will warn you.** This build is not code-signed, so SmartScreen shows
+> **Windows will warn you** about the downloaded `.exe`. This build is not code-signed, so SmartScreen shows
 > *"Windows protected your PC"* with no visible Run button. Click **More info**
 > → **Run anyway**. That warning appears for any unsigned executable, which is
 > exactly why it is worth saying plainly rather than letting you meet it

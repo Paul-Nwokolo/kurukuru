@@ -4455,6 +4455,28 @@ packaging of the one before. The maintainer asked for fewer. The rules are in
 verified base image, which SemVer calls a minor release. Entries above that say
 "0.1.6" were written before this and mean the same release.
 
+## 87. One command to install on Windows, running the installer that exists
+
+**`install.ps1` fetches `Setup.exe` and runs it.** ROADMAP proposed unpacking a
+build into the user's profile. That would be a second kind of install, with its
+own upgrade, PATH, startup task and uninstall to get wrong, when the installer
+already needs no Python and no administrator.
+
+- **Served from `main`**, so it is reviewed like any other file and needs no
+  release to fix. It always installs the latest release.
+- **The checksum covers a damaged or incomplete download, not a forged one**:
+  both files come from the same GitHub release. Only code signing answers that
+  (#62). The script and INSTALL.md say so.
+- **SmartScreen does not appear**, because it acts on files a browser marked as
+  downloaded. INSTALL.md says that is not approval. Smart App Control is
+  unaffected and still blocks.
+- **It refuses while any QEMU is running.** The installer kills every one, which
+  its own window warns about and a silent run would not.
+- **Everything is in one script block**, so a download cut short does not parse.
+
+Tests run the real script against a local server; CI installs, upgrades and
+uninstalls the published release with it, in PowerShell 5.1 and 7.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on
