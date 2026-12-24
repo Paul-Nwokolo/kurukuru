@@ -1497,20 +1497,21 @@ Phase 19.
 The same machine as Phase 19: Ubuntu, KVM, QEMU 10.2.1, Python 3.14.4, on
 2026-12-24, at commit `9feacb2`. These are items 1 to 4 of
 [LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md). Item 1 ran at `666a258`, and
-only its first round: logging out with lingering on, and a real reboot, have not
-been run. Predictions were written before items 1, 2 and 4 ran.
+only its two logouts: a real reboot has not been run. Predictions were written before items 1, 2 and 4 ran.
 Scripts and output are on that machine, in `/srv/kurukuru/logs/0.2.0/` and
 `/srv/kurukuru/wheel-0.2.0/`.
 
 | Item | Predicted | Measured | Verdict |
 |---|---|---|---|
 | 1. Log out with lingering off, two VMs running | fail: killed at 5 s | **Both VMs killed** 5.1 s after the user manager began to stop. Neither log has `reboot: Power down` | **Fail**, one run. Finding 42 |
-| 1. Log out with lingering on; reboot | pass; fail | **Not run** | Open |
+| 1. Log out with lingering on, two VMs running | pass | Both VMs kept running: same QEMU pids and same guest boot ids before and after. The user manager never stopped | **Pass**, one run |
+| 1. Reboot with two VMs running | fail, as the first | **Not run** | Open |
 | 2. Stop, then start at once, with an SSH session open | 10 of 10, though a plain `bind()` would be refused | **10 of 10** on the same port. A plain bind was refused after all ten stops, with 3 to 5 `TIME_WAIT` sockets on the port. Start took 11.3 to 11.6 s | **Pass.** Finding 27's fix holds |
 | 3. Install from the wheel | none written | One full run from a pipx install: launch, SSH, browser console, stop, start, snapshot, restore, terminate. No step failed | **Pass**, once |
 | 4. Desktop audio left alone | no PipeWire or bus connection, no `audio-*` module | None on any of 21 QEMU processes, with PipeWire running on the host | **Pass.** Finding 34's fix holds |
 
-**Item 1** was a real logout from the desktop. The journal, abridged:
+**Item 1** was two real logouts from the desktop. With lingering off, the
+journal, abridged:
 
 ```
 13:09:51.158  systemd-logind: Session 3 logged out.

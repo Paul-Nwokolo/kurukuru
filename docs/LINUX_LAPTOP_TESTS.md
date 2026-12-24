@@ -36,7 +36,8 @@ way; do not delete them.
 
 **Items 2, 3 and 4 passed on 2026-12-24**: see
 [PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). **Item 1 failed its
-first step** (finding 42); its steps 2 to 4 are still to run. So is item 3 with
+first step** (finding 42) and passed
+its second; steps 3 and 4 are still to run. So is item 3 with
 the backend running as the service.
 
 ## 1. A real logout and a real reboot shut VMs down cleanly
