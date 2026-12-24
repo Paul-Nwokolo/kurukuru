@@ -32,12 +32,15 @@ Design decisions behind these changes are recorded in
   look taken for up to a minute. Shipped in 0.1.5; Windows was never affected
   (DECISIONS #80).
 - **On Linux, logging out with lingering off, or restarting your user manager,
-  now asks running VMs to shut down** instead of killing them outright. **On
-  Ubuntu they may still be killed before they finish**: it allows 5 seconds for
-  everything. Stop your VMs first there.
+  now asks running VMs to shut down** instead of killing them outright.
   **Run `kurukuru service install` once after upgrading**, because the change
   is in the service file; `kurukuru service status` says whether yours has it
   (DECISIONS #82).
+- **On Ubuntu, VMs can be given time to finish shutting down.** Ubuntu allows
+  5 seconds for everything at logout, and VMs were killed because of it.
+  `kurukuru service install` now offers to raise that to 120 for your account,
+  using `sudo` once. Until you accept, stop your VMs before logging out or
+  rebooting (DECISIONS #89).
 - **Windows: a port Windows has reserved is reported as reserved**, not as "in
   use by another process". Hyper-V and WSL set ports aside and move them at
   every reboot, so a VM's port can become unavailable with nothing using it.

@@ -540,7 +540,9 @@ kurukuru data remove         # measure, ask, then trash or rename aside
 Linux only; on Windows each says that the installer and uninstaller do these
 jobs. `service install` installs the `kurukuru` you ran it with, by absolute
 path, and is safe to re-run after an upgrade. It reports whether lingering is
-on, because without it the service stops when you log out.
+on, because without it the service stops when you log out. Where the system
+gives your session too little time to shut VMs down, as Ubuntu does, it offers
+to raise the limit with `sudo`; without a terminal it only says so.
 
 `data remove` refuses while the backend is running, lists what is in the state
 directory with a size against each kind of thing, and asks (default No). It

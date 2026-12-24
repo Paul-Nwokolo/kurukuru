@@ -143,6 +143,25 @@ sudo loginctl enable-linger $USER
 `kurukuru service install`, `service status` and `doctor` all say whether
 lingering is on. If you only use Kurukuru while logged in, you do not need it.
 
+### Time for VMs to shut down
+
+When you log out without lingering, or reboot, Kurukuru asks running VMs to shut
+down and gives them up to 75 seconds. Ubuntu allows your whole session only 5
+and then kills them, which for a VM is a power cut.
+
+`kurukuru service install` checks this and offers to raise the limit to
+120 seconds. It asks first, and uses `sudo` to write one file, for your account
+only: `/etc/systemd/system/user@<your uid>.service.d/zz-kurukuru.conf`. The cost
+is that a VM that will not shut down can delay a logout or reboot by up to two
+minutes. `kurukuru service status` warns while the limit is too short. To undo it:
+
+```bash
+sudo rm /etc/systemd/system/user@$(id -u).service.d/zz-kurukuru.conf
+sudo systemctl daemon-reload
+```
+
+### Under WSL
+
 **Under WSL, lingering does not help.** WSL stops the whole distribution when
 its last window closes — measured with `Linger=yes`, the instance was
 `Stopped` a minute after the last terminal closed — so the service runs only
@@ -227,9 +246,9 @@ Database backups live inside that directory, so removing it removes them too.
   running VMs outright.** Stop them first (`kurukuru stop <name>`). From 0.2.0
   they are asked to shut down instead, once `kurukuru service install` has been
   run again to update the service file; `kurukuru service status` tells you if
-  that is still to do. **On Ubuntu, keep stopping them first**: it allows
-  5 seconds, and a real logout killed both test VMs before they had finished. A
-  reboot has the same limit; in the one tried, both VMs made it.
+  that is still to do. **On Ubuntu, also accept
+  the longer limit it offers**, or keep stopping them first
+  ([why](#time-for-vms-to-shut-down)).
 
 ## What has and has not been verified
 

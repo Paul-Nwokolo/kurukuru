@@ -4372,7 +4372,7 @@ after it takes up to 15, and the unit's limit is 100.
   `user@.service` to 5 s. In a real logout under KVM on 2026-12-24 both VMs were
   asked to shut down and then killed before they had (PORTABILITY finding 42).
   In a reboot the same day both powered off in time, with the same limit running
-  out behind them.
+  out behind them. Decision 89 is the answer to it.
 - **An existing install needs `kurukuru service install` again.** `service
   status` warns when the unit is the old one.
 - If the service was already stopped when you log out, nothing runs this.
@@ -4510,6 +4510,41 @@ owner-only.
   directory inherits its access list from the user's profile.
 
 Six breaks were made in a copy, one per rule, and each failed a test.
+
+## 89. `service install` offers to raise the user manager's stop limit
+
+**Closes PORTABILITY finding 42 once a real logout confirms it.** Decision 82
+relied on `user@.service` having 120 s to stop. Ubuntu's systemd package ships a
+drop-in, `timeout.conf`, that makes it 5.
+
+**Decision.** `service install` asks systemd for the limit. Below 120 s, it
+offers to write `TimeoutStopSec=120` to
+`/etc/systemd/system/user@<uid>.service.d/zz-kurukuru.conf` with `sudo`.
+
+- **Asked, never assumed.** It is the only thing Kurukuru changes as root.
+  Declining or failing leaves a working service and a warning, and without a
+  terminal it only warns.
+- **One account.** `user@<uid>`, not `user@`, so other users keep Ubuntu's limit.
+- **The name is load-bearing.** systemd applies drop-ins by file name across all
+  directories and the last wins. Tried on systemd 259 with a throwaway unit:
+  `kurukuru.conf` left the limit at 5 s, `zz-kurukuru.conf` made it 120.
+- **Checked afterwards**, by asking systemd again, so a file that something else
+  overrides is not reported as a success.
+- **`service uninstall` leaves it** and prints how to remove it, rather than
+  asking for a password to uninstall.
+
+**Why not a system service that stops the VMs instead:** it would need root to
+install as well, and would have to find each user's store and run as them.
+
+**The shutdown helper also waited for VMs that were already off.** An exited
+process stays listed as a zombie until its parent collects it. The backend is the
+VMs' parent and only looks every 30 s, so to the helper they were still there.
+The 5 s limit hid this: with 120 it would have added up to 30 s to a logout.
+`pid_alive` now counts a zombie as dead. Under KVM with two idle Ubuntu
+guests, whose stop alone took 6 to 10 s, the helper returned 0 to 1 s after the
+last was off in 4 of 4 runs, and 31 s after without the change, 2 of 2.
+
+**Not measured yet:** a real logout or reboot with the limit raised.
 
 ## Known limitations
 

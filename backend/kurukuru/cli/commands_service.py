@@ -75,6 +75,48 @@ def _linger_note(out: Output) -> None:
         )
 
 
+def _stop_limit_shortfall() -> float | None:
+    """The user manager's stop limit in seconds if it is too short, else None."""
+    seconds = linux_service.manager_stop_seconds(os.getuid())
+    if seconds is None or seconds >= linux_service.MANAGER_STOP_SECONDS:
+        return None
+    return seconds
+
+
+def _offer_stop_limit(out: Output) -> None:
+    """Offer to give VMs time to shut down at logout. Declining is not an error,
+    and neither is failing: the service is installed and works without it."""
+    seconds = _stop_limit_shortfall()
+    if seconds is None:
+        return
+    path = linux_service.manager_dropin_path(os.getuid())
+    out.warn(
+        f"This system gives your session {seconds:g} s to stop, so logging out or "
+        "rebooting can kill running VMs before they have shut down."
+    )
+    if not out.interactive:
+        out.note(f"Run '{CLI_NAME} service install' in a terminal to raise the limit, "
+                 "or stop your VMs first.")
+        return
+    out.human(f"Kurukuru can raise it to {linux_service.MANAGER_STOP_SECONDS} s for your account "
+              f"only, by writing {path}. A guest that will not shut down can then hold up a "
+              "logout or reboot for that long.")
+    if not typer.confirm("Write it now, using sudo?", default=True):
+        out.note("Not changed. Stop your VMs before logging out or rebooting.")
+        return
+    try:
+        linux_service.raise_manager_stop_limit(os.getuid())
+    except linux_service.ServiceError as exc:
+        out.warn(f"The limit was not raised: {exc} Stop your VMs before logging out or rebooting.")
+        return
+    left = _stop_limit_shortfall()
+    if left is not None:
+        out.warn(f"{path} was written, but the limit is still {left:g} s: another file "
+                 f"overrides it. See: systemctl cat user@{os.getuid()}.service")
+        return
+    out.human("Raised. Running VMs now get time to shut down.")
+
+
 @service_app.command("install")
 def service_install() -> None:
     """Install, enable and (re)start the user service. Safe to re-run after an upgrade."""
@@ -99,6 +141,7 @@ def service_install() -> None:
     out.human(f"Runs: {executable} serve")
     out.human(f"Enabled and started. Dashboard: http://127.0.0.1:7842")
     _linger_note(out)
+    _offer_stop_limit(out)
     out.note(f"Logs: journalctl --user -u {linux_service.UNIT_NAME} -f")
 
 
@@ -127,6 +170,10 @@ def service_uninstall() -> None:
     out.human("Service stopped and removed." if removed else "No service was installed.")
     out.note(f"Your data is still in {_state_dir()}. '{CLI_NAME} data remove' removes it, "
              f"if that is what you want.")
+    dropin = linux_service.manager_dropin_path(os.getuid())
+    if dropin.exists():
+        out.note(f"The longer stop limit for your session is still in place. To undo it: "
+                 f"sudo rm {dropin} && sudo systemctl daemon-reload")
 
 
 @service_app.command("status")
@@ -141,6 +188,8 @@ def service_status(
     except linux_service.ServiceError as exc:
         raise CliError(str(exc), ExitCode.FAILURE) from exc
     info["linger"] = linux_host.linger_enabled()
+    shortfall = _stop_limit_shortfall()
+    info["stop_limit_too_short"] = shortfall is not None
     if json_out:
         out.emit(info)
         return
@@ -157,6 +206,12 @@ def service_status(
             "your user manager kills running VMs without a clean shutdown. Run "
             f"'{CLI_NAME} service install' again to update it; running VMs are "
             "not affected."
+        )
+    if shortfall is not None:
+        out.warn(
+            f"Your session gets {shortfall:g} s to stop, so logging out or rebooting can kill "
+            f"running VMs before they have shut down. '{CLI_NAME} service install' offers to "
+            "raise it."
         )
     out.human(f"linger   {'on' if info['linger'] else 'off' if info['linger'] is False else 'unknown'}")
 
