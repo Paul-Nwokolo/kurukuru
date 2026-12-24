@@ -6,12 +6,14 @@ they share. Read it first. Before stopping, rewrite it (do not append) and push.
 
 **This repository is public: no names, addresses, passwords or tokens.**
 
-_Updated 2026-12-24, on the Linux laptop._
+_Updated 2026-12-24, on the Windows laptop._
 
 ## Now
 
-- Published: **0.1.5**. Next: **0.2.0**. Nothing is tagged.
-- `main` has everything finished so far (pull requests #3 to #8). Start new work with
+- Published: **0.1.5**. Next: **0.2.0**, being released.
+  Nothing is tagged. **Merge nothing else to `main` until it is out**: the commit
+  that is rehearsed has to be the one that is tagged.
+- `main` has everything finished so far (pull requests #3 to #11). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
@@ -21,8 +23,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing claimed; #10 waits for the maintainer to merge it | Nothing claimed |
-| Branch | `fix/user-manager-stop-limit` | None |
+| Now | Nothing claimed | Preparing the 0.2.0 release: #12 first, then its own pull request |
+| Branch | None | `docs/release-0.2.0`, `fix/dashboard-advisories` |
 | Done | Items 1 to 4 run, except a Windows guest in item 1. All pass, item 1 with the fix in #10; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer |
 | After that | LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) and item 3 as the service | Nothing claimed |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
@@ -60,6 +62,7 @@ that laptop runs from the checkout, so what is checked out is what is tested.
 
 ## Waiting for the maintainer
 
-- When to release 0.2.0. #7 is a security fix that 0.1.5 users do not have yet.
-  Item 1 found that Ubuntu can kill VMs at logout; #10 fixes it.
+- Releasing 0.2.0: the rehearsal, the tag and publishing
+  ([RELEASING.md](RELEASING.md)). #7 is a security fix that 0.1.5 users do not
+  have yet.
 - macOS has never been run. It needs a Mac to test on before anything is claimed.
