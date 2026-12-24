@@ -1500,7 +1500,7 @@ The same machine as Phase 19: Ubuntu, KVM, QEMU 10.2.1, Python 3.14.4, on
 without its Windows guest step. Predictions were written before items 1, 2 and 4
 ran.
 Scripts and output are on that machine, in `/srv/kurukuru/logs/0.2.0/` and
-`/srv/kurukuru/wheel-0.2.0/`.
+`/srv/kurukuru/logs/0.2.0/wheel/`.
 
 | Item | Predicted | Measured | Verdict |
 |---|---|---|---|
