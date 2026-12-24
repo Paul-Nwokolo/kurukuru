@@ -4,7 +4,7 @@ Everything in this project was written and validated on Windows 11. This is the
 record of where that shows: every place the code assumed its host, what the
 assumption would have done on Linux, and what was changed.
 
-**Status: Parts A and B complete; Phase 18 packaging built; the [Phase 19 KVM scorecard](#phase-19--the-kvm-scorecard-on-bare-metal) ran on bare metal, all eight questions answered, with findings 27, 28, 30–36 and 38 since fixed for 0.2.0 (Phase 20, DECISIONS #80–82); Linux still not claimed as working.** Part A was a static audit on the Windows
+**Status: Parts A and B complete; Phase 18 packaging built; the [Phase 19 KVM scorecard](#phase-19--the-kvm-scorecard-on-bare-metal) ran on bare metal, all eight questions answered, with findings 27, 28, 30–36 and 38 since fixed for 0.2.0 (Phase 20, DECISIONS #80–82) and [checked there again for 0.2.0](#020-on-bare-metal); Linux still not claimed as working.** Part A was a static audit on the Windows
 dev machine; Part B ran the whole thing on Ubuntu 24.04. Both are recorded
 here — Part A's findings first, then [what the live run
 found](#part-b--live-validation-on-linux), which includes three defects the
@@ -1492,6 +1492,106 @@ Phase 19.
   is not needed to scope the watchdog.
 
 ---
+## 0.2.0 on bare metal
+
+The same machine as Phase 19: Ubuntu, KVM, QEMU 10.2.1, Python 3.14.4, on
+2026-12-24, at commit `9feacb2`. These are items 1 to 4 of
+[LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md). Item 1 ran at `666a258`,
+without its Windows guest step. Predictions were written before items 1, 2 and 4
+ran.
+Scripts and output are on that machine, in `/srv/kurukuru/logs/0.2.0/` and
+`/srv/kurukuru/wheel-0.2.0/`.
+
+| Item | Predicted | Measured | Verdict |
+|---|---|---|---|
+| 1. Log out with lingering off, two VMs running | fail: killed at 5 s | **Both VMs killed** 5.1 s after the user manager began to stop. Neither log has `reboot: Power down` | **Fail**, one run. Finding 42 |
+| 1. Log out with lingering on, two VMs running | pass | Both VMs kept running: same QEMU pids and same guest boot ids before and after. The user manager never stopped | **Pass**, one run |
+| 1. Reboot with two VMs running | fail, as the first | **Both VMs powered off** 1.8 s after the user manager began to stop, and both logs end in `reboot: Power down`. The manager still ran out of its 5 s, and Kurukuru's own processes were killed | **VMs clean, prediction wrong**, one run. Not evidence that it is safe |
+| 2. Stop, then start at once, with an SSH session open | 10 of 10, though a plain `bind()` would be refused | **10 of 10** on the same port. A plain bind was refused after all ten stops, with 3 to 5 `TIME_WAIT` sockets on the port. Start took 11.3 to 11.6 s | **Pass.** Finding 27's fix holds |
+| 3. Install from the wheel | none written | One full run from a pipx install: launch, SSH, browser console, stop, start, snapshot, restore, terminate. No step failed | **Pass**, once |
+| 4. Desktop audio left alone | no PipeWire or bus connection, no `audio-*` module | None on any of 21 QEMU processes, with PipeWire running on the host | **Pass.** Finding 34's fix holds |
+
+**Item 1** was two real logouts from the desktop, then a reboot. Logging out with
+lingering off, the journal, abridged:
+
+```
+13:09:51.158  systemd-logind: Session 3 logged out.
+13:10:01.177  systemd[1]: Stopping user@1000.service
+13:10:01.192  systemd --user: Stopping kurukuru.service
+13:10:06.295  user@1000.service: State 'stop-sigterm' timed out. Killing.
+13:10:06.295  user@1000.service: Killing process 195203 (qemu-system-x86) with signal SIGKILL.
+13:10:06.295  user@1000.service: Killing process 195215 (qemu-system-x86) with signal SIGKILL.
+```
+
+- **The request did reach the guests.** Both logs end at `Reached target System
+  Power Off`, last written at 13:10:04.8, about 1.5 s before the kill. These were
+  idle VMs with 1 GiB; a busy one would have been further from done.
+- `qemu-img check` found no errors on either disk. That checks the qcow2
+  container, not the guest's filesystem.
+- After login the service started by itself and showed both VMs as Stopped at
+  its first pass, 2 s after it was ready.
+- **The reboot met the same limit and the guests beat it.** The stop began at
+  13:26:24.1, both guests were off at 13:26:25.9, and at 13:26:29.3 the manager
+  timed out and killed two `kurukuru` processes. The same two VMs had needed more
+  than 5 s at the logout, 16 minutes earlier. Why they were quicker is not known.
+- **Not explained: Kurukuru was still running 3.4 s after both VMs were off.** The
+  line item 1 looks for, `User manager is stopping: shut down 2 VM(s)`, is
+  missing from the journal in both cases.
+- After the reboot the service started by itself and showed both VMs as Stopped.
+
+**Item 2** was run twice, ten cycles each, and both runs passed. Only the second
+is counted. In the first, the script's "session is open" check could match the
+ssh command line the CLI prints, and one cycle recorded no open connection at
+the stop. The second required a line printed by the guest.
+
+**Item 4** has a control: QEMU with Kurukuru's display arguments but without
+`-audiodev none` connected to both PipeWire and the session bus, 3 of 3, and
+with it 0 of 3. A first control passed `-nodefaults`, which turns off QEMU's
+default audio by itself. It detected nothing and proved nothing.
+
+**Item 3** is the first time a VM has booted under KVM from a pipx install.
+
+- The first launch took 56 s on an empty state directory, including the 580 MB
+  base image, whose log line reads `matches Canonical's signed checksum`.
+- The console was driven by `tools/console_probe.py` in headless Chromium 156.
+  All 17 typed characters arrived in order.
+- After the restore, the file written before the snapshot was there and the one
+  written after it was not. Terminate left no instance directory and no QEMU
+  process.
+- **Not covered:** the backend was started with `kurukuru serve`, not as the
+  systemd service. pipx came from PyPI into a private directory, not from apt.
+
+### Found by running
+
+40. **`auth init` refuses a second install made on purpose** — **degrades** —
+    *fixed in #8*.
+    - Finding 31's fix refuses when the installed service uses another state
+      directory. It refuses even when `KURUKURU_STATE_DIR` names the other
+      directory explicitly, and there is no way to say it is meant.
+    - So a scratch instance, which CONTRIBUTING asks for, cannot get an account
+      on a machine whose service sets its own state directory. Item 3 got past
+      it by hiding the user manager from that one command.
+41. **Two tests read the real installed service** — **breaks the suite** —
+    *fixed in #8*.
+    - `test_init_refuses_when_an_account_already_exists` and
+      `test_reset_password_names_the_store_it_changed` ask systemd for the
+      installed service's state directory. They fail on any machine whose
+      service sets one, and pass with `systemctl` hidden.
+
+42. **Ubuntu gives the user manager 5 s to stop, not 120** — **breaks** the
+    clean shutdown of DECISIONS #82 — *open*. Confirmed by a real logout, above.
+    - systemd's own `user@.service` says `TimeoutStopSec=120s`. Ubuntu's systemd
+      package ships `/usr/lib/systemd/system/user@.service.d/timeout.conf`, which
+      sets 5. `systemctl show user@$(id -u) -p TimeoutStopUSec` prints `5s`.
+    - DECISIONS #82 gives guests 75 s inside an assumed 120, and put the 5 s it
+      saw under WSL down to WSL. It is more likely this file.
+    - The 20 stops of item 2 took 4.3 to 17.4 s. Six took under 5 s.
+    - A reboot meets the same limit. In the one run made, both VMs powered off
+      before it. That looks like timing: nothing else differed that is known.
+    - The limit belongs to a system unit, so changing it needs root: a drop-in
+      in `/etc/systemd/system/user@.service.d/`. Whether Kurukuru should ask for
+      that, or stop VMs some other way, is not decided.
+
 ## Guiding rule, and where it was applied
 
 The brief's rule was to prefer genuinely portable code over branching, and to

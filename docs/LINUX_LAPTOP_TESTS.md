@@ -24,7 +24,7 @@ evidence files under `/srv/kurukuru/logs/`.
 ## Setup
 
 ```bash
-git fetch && git switch phase-20-0.1.6
+git switch main && git pull
 cd backend && .venv/bin/pip install -e . && .venv/bin/python -m pytest -q
 kurukuru service install     # needed: the service file changed
 kurukuru service status      # must not warn about an older unit
@@ -34,10 +34,17 @@ kurukuru service status      # must not warn about an older unit
 proof of finding 31 can stay as they are. Rename them aside if they are in the
 way; do not delete them.
 
+**Items 2, 3 and 4 passed on 2026-12-24**: see
+[PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). **Item 1 failed its
+first step** (finding 42), passed its second, and its VMs shut down in time in the
+third. Step 4, the Windows guest, is still to run. So is item 3 with the backend
+running as the service.
+
 ## 1. A real logout and a real reboot shut VMs down cleanly
 
 *Why there:* on this side it was tested with `systemctl --user exit` in WSL.
-A real logout goes through logind, with its own 120 s limit.
+A real logout goes through logind, with its own limit: 120 s in systemd, but
+**5 s on Ubuntu**.
 
 1. Lingering **off**, two Linux VMs running. Log out, wait two minutes, log in.
 2. Same, with lingering on: both VMs must still be running.

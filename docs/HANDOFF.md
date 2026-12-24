@@ -6,12 +6,12 @@ they share. Read it first. Before stopping, rewrite it (do not append) and push.
 
 **This repository is public: no names, addresses, passwords or tokens.**
 
-_Updated 2026-12-24, on the Windows laptop._
+_Updated 2026-12-24, on the Linux laptop._
 
 ## Now
 
 - Published: **0.1.5**. Next: **0.2.0**. Nothing is tagged.
-- `main` has everything finished so far (pull requests #3 to #5). Start new work with
+- `main` has everything finished so far (pull requests #3 to #8). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
@@ -21,10 +21,10 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | LINUX_LAPTOP_TESTS item 1, and `auth init` refusing a second install on purpose | ROADMAP item 5: memory use, in words |
-| Branch | `linux-0.2.0-tests`, then a `fix/` branch each | `feat/memory-in-plain-words` |
-| Done | Items 2, 3 and 4 pass | ROADMAP item 4: one-line install (#5) |
-| After that | Stop two tests in `test_cli.py` reading the real installed service, on a `fix/` branch | Nothing claimed |
+| Now | Nothing until the maintainer chooses a fix for finding 42 | Nothing claimed |
+| Branch | `linux-0.2.0-tests` | None |
+| Done | Items 1 to 4 run, except a Windows guest in item 1. 2, 3 and 4 pass, 1 does not; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6) |
+| After that | That fix; LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) and item 3 as the service | Nothing claimed |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
 Shared by both, so keep edits small and pull first: this file, `CHANGELOG.md`,
@@ -46,16 +46,22 @@ On bare metal, Ubuntu, KVM, QEMU 10.2.1, from a source checkout.
 | Item | Result |
 |---|---|
 | Setup | Service updated and database migrated cleanly |
-| 1. Logout and reboot | Not started |
+| 1. Logout and reboot | **Fails** at logout with lingering off: Ubuntu gives everything 5 s to stop, and both VMs were killed 1.5 s after reaching their power-off stage (PORTABILITY finding 42). **Passes** with lingering on: both VMs kept running. Reboot: both VMs **shut down in time**, once, with the same 5 s limit running out just after |
 | 2. Stop, then start at once | **Pass: 10 of 10**, with an SSH session confirmed open at each stop. A plain bind was blocked every time, so the old check would have refused all ten |
 | 3. Install from the wheel | **Pass**, one full run under KVM from pipx: launch, SSH, browser console, stop and start, snapshot and restore, terminate. As the background service: not tested |
 | 4. Desktop audio left alone | **Pass.** No PipeWire or bus connection and no audio module on any of 21 QEMU processes. QEMU started without the fix connected 3 of 3 times |
 
-Test suite: 1,382 passed, 30 skipped, 3 failed; none is a product fault. Two
-fail on any machine whose service uses a custom state directory. The third
-depends on import order, and appeared only because the suite was run in parts.
+Test suite on the #8 branch: 1,396 passed, none failed.
+
+**To run item 1 again after a fix:** launch two VMs named `item1-a` and `item1-b`,
+move the old `item1-*.txt` files in `/srv/kurukuru/logs/0.2.0/` aside, and run
+`next.sh` there once before each logout and once after each login. The service on
+that laptop runs from the checkout, so what is checked out is what is tested.
 
 ## Waiting for the maintainer
 
-- When to release 0.2.0. Item 1 is still open.
+- When to release 0.2.0. #7 is a security fix that 0.1.5 users do not have yet.
+  Item 1 found that Ubuntu can kill VMs at logout.
+- What to do about Ubuntu's 5 s limit: ask for a root drop-in that raises it, stop
+  VMs from somewhere other than the user manager, or document it and ship.
 - macOS has never been run. It needs a Mac to test on before anything is claimed.

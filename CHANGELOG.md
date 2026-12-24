@@ -31,8 +31,10 @@ Design decisions behind these changes are recorded in
   use by another process". A connection open when the VM stopped made its port
   look taken for up to a minute. Shipped in 0.1.5; Windows was never affected
   (DECISIONS #80).
-- **Logging out, or restarting your user manager, no longer kills running VMs
-  outright on Linux.** They get the same clean shutdown `kurukuru stop` gives.
+- **On Linux, logging out with lingering off, or restarting your user manager,
+  now asks running VMs to shut down** instead of killing them outright. **On
+  Ubuntu they may still be killed before they finish**: it allows 5 seconds for
+  everything. Stop your VMs first there.
   **Run `kurukuru service install` once after upgrading**, because the change
   is in the service file; `kurukuru service status` says whether yours has it
   (DECISIONS #82).
