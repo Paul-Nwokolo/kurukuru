@@ -2,10 +2,10 @@
 
 > **Linux is not a supported platform yet.** This is a packaging milestone:
 > Kurukuru installs on Linux as a Python package, runs its backend as a
-> systemd user service, and serves the dashboard. VMs have been run under KVM
-> from this install path once, on one machine, and on Ubuntu
-> a real logout cut VMs off before they had shut down. In one host reboot they shut
-> down in time. Treat it as unproven until that is settled. [What has and has not been verified](#what-has-and-has-not-been-verified)
+> systemd user service, and serves the dashboard. It has been tested on one
+> bare-metal machine, running Ubuntu with KVM. A real logout and a real reboot
+> shut VMs down cleanly there once each, with [the longer limit Ubuntu
+> needs](#time-for-vms-to-shut-down). Treat it as unproven elsewhere. [What has and has not been verified](#what-has-and-has-not-been-verified)
 > is at the end, item by item.
 
 ## Requirements

@@ -1579,13 +1579,15 @@ default audio by itself. It detected nothing and proved nothing.
       service sets one, and pass with `systemctl` hidden.
 
 42. **Ubuntu gives the user manager 5 s to stop, not 120** — **breaks** the
-    clean shutdown of DECISIONS #82 — *fix written, DECISIONS #89*. Confirmed by a
-    real logout, above.
+    clean shutdown of DECISIONS #82 — *fixed, DECISIONS #89*. Confirmed by a real
+    logout, above.
     - With the limit raised, a real reboot passed, once: both guests powered off,
       `User manager is stopping: shut down 2 VM(s)` is in the journal, and the
       user manager stopped by itself in 2.9 s. Under 5 s, so the longer limit was
       not needed.
-    - A logout with it raised is still to run. The first try does not count: the
+    - A real logout with it raised passed, once, with one guest made to take 15 s
+      to stop: off after 16.0 s, user manager stopped by itself after 16.9 s,
+      nothing killed. An earlier try does not count: the
       next login came 9.3 s later, inside the 10 s logind waits before it stops
       the user manager (`UserStopDelaySec`), so nothing was stopped.
     - systemd's own `user@.service` says `TimeoutStopSec=120s`. Ubuntu's systemd

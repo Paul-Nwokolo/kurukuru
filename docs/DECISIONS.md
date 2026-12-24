@@ -4513,7 +4513,7 @@ Six breaks were made in a copy, one per rule, and each failed a test.
 
 ## 89. `service install` offers to raise the user manager's stop limit
 
-**Closes PORTABILITY finding 42 once a real logout confirms it.** Decision 82
+**Closes PORTABILITY finding 42.** Decision 82
 relied on `user@.service` having 120 s to stop. Ubuntu's systemd package ships a
 drop-in, `timeout.conf`, that makes it 5.
 
@@ -4547,9 +4547,15 @@ last was off in 4 of 4 runs, and 31 s after without the change, 2 of 2.
 **A real reboot with the limit raised** (2026-12-24, one run, two idle guests):
 the user manager stopped by itself in 2.9 s, both logs end in `reboot: Power
 down`, and the journal has `User manager is stopping: shut down 2 VM(s)`, which it
-lacked before. It took under 5 s, so it does not show the longer limit being used.
+lacked before. It took under 5 s, so the longer limit was not needed.
 
-**Not measured yet:** a real logout, or guests that need more than 5 s.
+**A real logout with it raised** (same day, one run, lingering off), with one
+guest given a service that takes 15 s to stop: that guest was off 16.0 s after
+the stop began, the helper returned 0.5 s later, and the user manager stopped by
+itself at 16.9 s. Both logs end in `reboot: Power down`. Under the old limit it
+would have been killed at 5.
+
+**Not measured:** a Windows guest, or one that never shuts down.
 
 ## Known limitations
 

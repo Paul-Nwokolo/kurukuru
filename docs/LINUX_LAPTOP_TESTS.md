@@ -37,8 +37,8 @@ way; do not delete them.
 **Items 2, 3 and 4 passed on 2026-12-24**: see
 [PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). **Item 1 failed its
 first step** (finding 42), passed its second, and its VMs shut down in time in the
-third. With the fix of DECISIONS #89 step 3 passes, and
-**step 1 is to be run again**. Step 4, the Windows guest, is still to run. So is item 3 with the backend
+third. With the fix of DECISIONS #89, steps 1 and 3 both
+pass. Step 4, the Windows guest, is still to run. So is item 3 with the backend
 running as the service.
 
 ## 1. A real logout and a real reboot shut VMs down cleanly
