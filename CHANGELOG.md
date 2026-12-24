@@ -13,6 +13,18 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Security
+
+- **On Linux, other accounts on the same machine could read Kurukuru's data**,
+  where the folders above it allowed that: the database, which holds password
+  hashes, and its backups; VM disks and logs; and each VM's setup files, which
+  include its user-data. Affects every version up to 0.1.5. The private key and
+  the CLI token were always protected, and Windows is not affected. Starting
+  this version closes all of it to your account only. **If other people have
+  accounts on the machine, change your Kurukuru password, and any password you
+  put in user-data.** Copies of the database you made elsewhere are not changed
+  (DECISIONS #88).
+
 ### Fixed
 
 - **Starting a VM soon after stopping it no longer fails on Linux** with "in

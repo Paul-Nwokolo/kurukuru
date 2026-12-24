@@ -30,6 +30,7 @@ from kurukuru.database import get_session, init_db
 from kurukuru.engines import EngineRegistry, get_engine_registry
 from kurukuru.dashboard import mount_dashboard
 from kurukuru.security_headers import SecurityHeadersMiddleware
+from kurukuru.state_permissions import owner_only_umask
 from kurukuru.product import API_PREFIX, CLI_NAME
 from kurukuru.reboot_watchdog import host_can_hang
 
@@ -144,7 +145,14 @@ def _warn_if_no_account() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Startup/shutdown hooks."""
+    """Startup/shutdown hooks, with everything written in between owner-only."""
+    with owner_only_umask():
+        async with _lifespan(app):
+            yield
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Read fresh, not the module-level `settings` above — that one is bound
     # once at import time, and every test's `isolated_state` fixture patches
     # the *function* `get_settings` (discovered on already-imported modules,
