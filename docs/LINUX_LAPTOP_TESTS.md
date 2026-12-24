@@ -37,7 +37,8 @@ way; do not delete them.
 **Items 2, 3 and 4 passed on 2026-12-24**: see
 [PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). **Item 1 failed its
 first step** (finding 42), passed its second, and its VMs shut down in time in the
-third. **Steps 1 and 3 are to be run again** with the fix of DECISIONS #89. Step 4, the Windows guest, is still to run. So is item 3 with the backend
+third. With the fix of DECISIONS #89 step 3 passes, and
+**step 1 is to be run again**. Step 4, the Windows guest, is still to run. So is item 3 with the backend
 running as the service.
 
 ## 1. A real logout and a real reboot shut VMs down cleanly
@@ -47,6 +48,7 @@ A real logout goes through logind, with its own limit: 120 s in systemd, but
 **5 s on Ubuntu**.
 
 1. Lingering **off**, two Linux VMs running. Log out, wait two minutes, log in.
+   (Back within 10 s, and nothing is stopped at all.)
 2. Same, with lingering on: both VMs must still be running.
 3. Lingering on, two VMs running, then `sudo reboot`.
 4. As 3, with a Windows guest at its desktop.

@@ -4544,7 +4544,12 @@ The 5 s limit hid this: with 120 it would have added up to 30 s to a logout.
 guests, whose stop alone took 6 to 10 s, the helper returned 0 to 1 s after the
 last was off in 4 of 4 runs, and 31 s after without the change, 2 of 2.
 
-**Not measured yet:** a real logout or reboot with the limit raised.
+**A real reboot with the limit raised** (2026-12-24, one run, two idle guests):
+the user manager stopped by itself in 2.9 s, both logs end in `reboot: Power
+down`, and the journal has `User manager is stopping: shut down 2 VM(s)`, which it
+lacked before. It took under 5 s, so it does not show the longer limit being used.
+
+**Not measured yet:** a real logout, or guests that need more than 5 s.
 
 ## Known limitations
 

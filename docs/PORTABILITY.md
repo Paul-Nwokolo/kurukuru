@@ -1580,7 +1580,14 @@ default audio by itself. It detected nothing and proved nothing.
 
 42. **Ubuntu gives the user manager 5 s to stop, not 120** — **breaks** the
     clean shutdown of DECISIONS #82 — *fix written, DECISIONS #89*. Confirmed by a
-    real logout, above. The fix has not been through one yet.
+    real logout, above.
+    - With the limit raised, a real reboot passed, once: both guests powered off,
+      `User manager is stopping: shut down 2 VM(s)` is in the journal, and the
+      user manager stopped by itself in 2.9 s. Under 5 s, so the longer limit was
+      not needed.
+    - A logout with it raised is still to run. The first try does not count: the
+      next login came 9.3 s later, inside the 10 s logind waits before it stops
+      the user manager (`UserStopDelaySec`), so nothing was stopped.
     - systemd's own `user@.service` says `TimeoutStopSec=120s`. Ubuntu's systemd
       package ships `/usr/lib/systemd/system/user@.service.d/timeout.conf`, which
       sets 5. `systemctl show user@$(id -u) -p TimeoutStopUSec` prints `5s`.

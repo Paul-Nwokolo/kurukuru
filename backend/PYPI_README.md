@@ -6,9 +6,8 @@ web dashboard and a CLI over the whole VM lifecycle, on top of QEMU, with an
 image catalog, cloud-init provisioning, a browser console, and sizing bounded by
 what your machine can actually spare.
 
-One machine, one account: it manages VMs on the computer it runs on, for the
-person signed in to it. There is no remote mode and nothing here is
-multi-tenant.
+One machine, one owner: it manages VMs on the computer it runs on. There is no
+remote mode and nothing here is multi-tenant.
 
 Source, documentation and issues:
 <https://github.com/Paul-Nwokolo/kurukuru>
@@ -26,17 +25,13 @@ Windows (CI installs it with pipx, serves the dashboard from it, and checks
 what `kurukuru doctor` tells you), but you must supply QEMU yourself, and
 `kurukuru doctor` says how.
 
-**On Linux, the packaging is complete and unverified on real KVM hardware.**
-`pipx install`, a systemd user service, XDG state directories and a
-data-safe uninstall are built, checked in CI on Ubuntu, and were checked by
-hand in WSL2. **No
-virtual machine has ever been booted under KVM from this package.** Until one
-has, on real hardware, Linux is not a supported platform. That is also why the
-only operating-system classifier on this page is Windows: a classifier is a
-claim, and this one cannot yet be evidenced for Linux. The open questions, and
-what would settle each, are listed in
-<https://github.com/Paul-Nwokolo/kurukuru/blob/main/docs/PORTABILITY.md>.
-Linux instructions:
+**On Linux it works on the one real machine it has been tried on, and is not a
+supported platform yet.** On Ubuntu with KVM, a `pipx` install of this package
+launched a VM and took it through SSH, the browser console, stop and start,
+snapshots and removal, once. That is also why the only operating-system
+classifier on this page is Windows: a classifier is a claim, and one machine is
+not enough evidence for it. What has and has not been shown is listed with the
+instructions:
 <https://github.com/Paul-Nwokolo/kurukuru/blob/main/docs/INSTALL-LINUX.md>
 
 macOS has code paths and nothing else.
@@ -46,7 +41,8 @@ macOS has code paths and nothing else.
 - **Plain HTTP on loopback.** The API and dashboard listen on 127.0.0.1 by
   default, with no TLS. Anything beyond loopback needs a TLS-terminating proxy:
   <https://github.com/Paul-Nwokolo/kurukuru/blob/main/docs/SECURITY.md>
-- **Authentication, no authorization.** Every account is a full administrator.
+- **Two roles.** The owner controls everything. Any accounts the owner adds can
+  look but change nothing. There are no permissions per project.
 - **Known limitations** are kept current at the end of
   <https://github.com/Paul-Nwokolo/kurukuru/blob/main/docs/DECISIONS.md>.
 
