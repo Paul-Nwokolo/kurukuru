@@ -21,6 +21,30 @@ Kurukuru itself found.
 
 ---
 
+## Two ways to install
+
+**One command**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Paul-Nwokolo/kurukuru/main/install.ps1 | iex
+```
+
+[The script](../install.ps1) downloads the latest installer from GitHub, checks
+its SHA-256 against the one published beside it, and runs it with the default
+options: the startup task on, no desktop shortcut. Run it again to upgrade. It
+stops without changing anything if a VM is running or the checksum is wrong.
+
+**Or download `Kurukuru-<version>-Setup.exe`** from
+[Releases](https://github.com/Paul-Nwokolo/kurukuru/releases) and run it, to
+choose the options yourself.
+
+Both install the same unsigned program. Windows shows the warning below only for
+files a browser downloaded, so the one-line install does not show it. That is
+not a sign that Windows has approved it. The checksum proves the file arrived as
+published, not who published it.
+
+---
+
 ## Windows will warn you, and here is exactly what you will see
 
 **This build is not code-signed.** When you run the installer, Windows
@@ -161,7 +185,7 @@ with a hardcoded path. `kurukuru doctor` reports one that is still set.
 
 ## Upgrading
 
-Run the new installer. It installs over the old one, keeps `%USERPROFILE%\.kurukuru`
+Run the one-line install again, or the new installer. It installs over the old one, keeps `%USERPROFILE%\.kurukuru`
 untouched, re-registers the startup task against the new build, and re-runs any
 database migrations on the next start.
 

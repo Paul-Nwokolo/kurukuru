@@ -290,6 +290,48 @@ jobs:
           kurukuru service status
           test $code -eq 0 -o $code -eq 1
 
+  one-line-install:
+    # The real install.ps1 with the real, published installer. Both PowerShells,
+    # because Windows ships 5.1 and many people type into 7. Run twice: the
+    # second is an upgrade over an install whose backend may be running.
+    name: one-line install (${{ matrix.exe }})
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        exe: [powershell, pwsh]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install, upgrade over it, and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          function Fail([string] $text) { Write-Host "::error title=install::$text"; exit 1 }
+
+          $app = "$env:LOCALAPPDATA\Programs\Kurukuru"
+          foreach ($pass in 'install', 'upgrade') {
+            $out = & ${{ matrix.exe }} -NoProfile -NonInteractive -Command `
+              "Get-Content -Raw install.ps1 | Invoke-Expression; kurukuru version" 2>&1 | Out-String
+            Write-Host $out
+            if ($LASTEXITCODE -ne 0) { Fail "$pass exited $LASTEXITCODE" }
+            if ($out -notmatch 'Downloading Kurukuru (\d+\.\d+\.\d+)') { Fail "$pass named no version" }
+            # The command works in the same terminal, and is the version asked for.
+            if ($out -notmatch "kurukuru\s+$([regex]::Escape($Matches[1]))") {
+              Fail "$pass did not leave a working kurukuru command"
+            }
+          }
+          if (Get-ChildItem $env:TEMP -Filter 'kurukuru-*' -Directory) { Fail 'the download was left behind' }
+
+          $u = Start-Process "$app\unins000.exe" -Wait -PassThru `
+                 -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($u.ExitCode -ne 0) { Fail "the uninstaller exited $($u.ExitCode)" }
+          Write-Host '::notice title=install::installed, upgraded and uninstalled with ${{ matrix.exe }}'
+          exit 0
+
   wheel-windows:
     # PyPI will serve this wheel to Windows users whether or not they meant to
     # get it, and Windows is where most users are. So the pip/pipx route is
