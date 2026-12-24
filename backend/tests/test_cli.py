@@ -1515,6 +1515,12 @@ def auth_cli(cli, tmp_path, monkeypatch):
 
     monkeypatch.setattr(database_module, "engine", cli.http.app_engine)  # type: ignore[attr-defined]
     monkeypatch.setattr(database_module, "init_db", lambda: None)
+    # And no installed service, whatever this machine has: asking systemd for its
+    # state directory made two tests here fail wherever one is configured.
+    from kurukuru import linux_service
+
+    monkeypatch.setattr(linux_service, "unit_state_dir", lambda **_: None)
+    monkeypatch.delenv("KURUKURU_STATE_DIR", raising=False)
     cli.http.headers.pop("Authorization", None)
     cli.token_file = token_file  # type: ignore[attr-defined]
     return cli
@@ -1668,6 +1674,59 @@ def test_account_commands_refuse_a_store_the_service_does_not_use(auth_cli, monk
     monkeypatch.setattr(host_admin, "create_owner", lambda *a: changed.append(a))
 
     result = auth_cli("auth", command)
+
+    assert result.exit_code == ExitCode.CONFLICT
+    assert "KURUKURU_STATE_DIR=/srv/kurukuru/state" in " ".join(result.output.split())
+    assert changed == []
+
+
+@pytest.fixture()
+def service_elsewhere(auth_cli, monkeypatch):
+    """An installed service whose state directory is not this command's."""
+    from kurukuru import linux_service
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(linux_service, "unit_state_dir", lambda **_: "/srv/kurukuru/state")
+    return auth_cli
+
+
+def test_a_second_install_named_explicitly_can_have_its_password_reset(
+    service_elsewhere, monkeypatch, tmp_path
+):
+    """PORTABILITY finding 40: there was no way to say it was meant."""
+    monkeypatch.setenv("KURUKURU_STATE_DIR", str(tmp_path / "second"))
+    interactive, prompt = _interactive(["another-long-password"] * 2)
+    with interactive, prompt:
+        result = service_elsewhere("auth", "reset-password")
+
+    assert result.exit_code == 0, result.output
+    said = " ".join(result.output.split())
+    assert "Password reset" in said
+    assert "/srv/kurukuru/state" in said  # which install was not touched
+
+
+def test_a_second_install_named_explicitly_gets_past_the_check_in_init(
+    service_elsewhere, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("KURUKURU_STATE_DIR", str(tmp_path / "second"))
+    result = service_elsewhere("auth", "init")
+
+    # This fixture's store has an account, so init stops there: the next check.
+    assert "already has an account" in " ".join(result.output.split())
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+@pytest.mark.parametrize("command", ["init", "reset-password"])
+def test_an_unnamed_store_is_still_refused(service_elsewhere, monkeypatch, command, value):
+    from kurukuru.cli import host_admin
+
+    changed = []
+    monkeypatch.setattr(host_admin, "reset_password", lambda *a: changed.append(a))
+    monkeypatch.setattr(host_admin, "create_owner", lambda *a: changed.append(a))
+    if value is not None:
+        monkeypatch.setenv("KURUKURU_STATE_DIR", value)
+
+    result = service_elsewhere("auth", command)
 
     assert result.exit_code == ExitCode.CONFLICT
     assert "KURUKURU_STATE_DIR=/srv/kurukuru/state" in " ".join(result.output.split())
