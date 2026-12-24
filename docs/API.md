@@ -97,9 +97,13 @@ the two are not the same.
   },
   "ssh_key": {"present": true, "private_key_path": "...", "error": null},
   "smart_app_control": {"state": "off", "detail": "Smart App Control is off.", "raw": 0},
-  "qemu_overrides": {}
+  "qemu_overrides": {},
+  "memory": {"kurukuru_bytes": 104857600, "vm_bytes": 568328192, "vm_count": 1}
 }
 ```
+
+`memory` is RAM in use now: the backend itself, and the QEMU processes of running
+VMs. It is `null` when it cannot be measured.
 
 `smart_app_control` is Windows' application-control state, and it is here
 because nothing else in the product could tell "the engine is broken" apart

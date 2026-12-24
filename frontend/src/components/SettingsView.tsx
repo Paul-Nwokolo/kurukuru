@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Cpu, HardDrive, KeyRound, Settings2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Cpu, HardDrive, KeyRound, MemoryStick, Settings2 } from 'lucide-react'
 import { useDiagnostics, useSettings } from '../hooks/queries'
 import { AccountSection } from './AccountSection'
 import { PathValue } from '../ui/Feedback'
@@ -77,6 +77,24 @@ export function SettingsView() {
             // An error message in the same slot is prose, not a path; only
             // dress it as one when it actually is one.
             path={Boolean(diag?.ssh_key.private_key_path)}
+          />
+          <Fact
+            icon={MemoryStick}
+            label={`Memory used by ${PRODUCT_NAME} itself`}
+            value={diag?.memory ? formatBytes(diag.memory.kurukuru_bytes) : '—'}
+            note="About the same whether or not VMs are running"
+          />
+          <Fact
+            icon={MemoryStick}
+            label="Memory used by running VMs"
+            value={
+              !diag?.memory
+                ? '—'
+                : diag.memory.vm_count === 0
+                  ? 'None running'
+                  : `${formatBytes(diag.memory.vm_bytes)} across ${diag.memory.vm_count}`
+            }
+            note="Returned when a VM stops"
           />
         </div>
         <div className="border-t border-border px-4 py-2.5 text-xs text-text-subtle">

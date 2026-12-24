@@ -368,6 +368,7 @@ def _qemu_version() -> str | None:
 
 @system.get("/diagnostics", tags=["system"])
 def diagnostics(
+    session: Session = Depends(get_session),
     request_settings: Settings = Depends(get_settings),
     registry: EngineRegistry = Depends(get_engine_registry),
 ) -> dict[str, object]:
@@ -519,6 +520,10 @@ def diagnostics(
             "xdg_tree_exists": xdg.exists(),
         }
     payload["host"] = host
+
+    from kurukuru.host_capacity import memory_in_use
+
+    payload["memory"] = memory_in_use(session)
 
     return payload
 
