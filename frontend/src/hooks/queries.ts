@@ -42,6 +42,8 @@ import {
   getInstance,
   getInstanceEvents,
   getInstanceKeyPairs,
+  getApps,
+  getInstanceApp,
   getIsos,
   getKeyPairs,
   getSettings,
@@ -79,6 +81,7 @@ export const queryKeys = {
   flavors: ['flavors'] as const,
   engines: ['engines'] as const,
   isos: ['isos'] as const,
+  apps: ['apps'] as const,
   images: ['images'] as const,
   capacity: ['host-capacity'] as const,
   sshKey: ['ssh-key'] as const,
@@ -150,6 +153,19 @@ export function useSshKey() {
  * files into the ISO directory outside the app, and a stale list would hide the
  * ISO they just added.
  */
+/** Ready-made apps. They change only with the server's version. */
+export function useApps(enabled = true) {
+  return useQuery({ queryKey: queryKeys.apps, queryFn: getApps, enabled, staleTime: Infinity })
+}
+
+/** Keyed by state too, so it is read again when the instance's row moves on. */
+export function useInstanceApp(id: string, state: string | null) {
+  return useQuery({
+    queryKey: ['instance', id, 'app', state],
+    queryFn: () => getInstanceApp(id),
+  })
+}
+
 export function useIsos(enabled = true) {
   return useQuery({
     queryKey: queryKeys.isos,

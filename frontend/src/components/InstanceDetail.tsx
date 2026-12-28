@@ -14,7 +14,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react'
-import type { GuestOS, Snapshot } from '../api/client'
+import type { AppState, GuestOS, Snapshot } from '../api/client'
 import { apiErrorMessage } from '../api/client'
 import {
   useAddForward,
@@ -33,6 +33,7 @@ import {
   useStopInstance,
   useTerminateInstance,
   useVolumes,
+  useInstanceApp,
 } from '../hooks/queries'
 import { useCanWrite } from '../lib/access'
 import { navigate } from '../lib/router'
@@ -289,6 +290,10 @@ export function InstanceDetail({ instanceId }: InstanceDetailProps) {
             </div>
           )}
         </Section>
+
+      {instance.app && instance.status !== 'Terminated' && (
+        <InstanceAppSection instanceId={instanceId} state={instance.app_state} />
+      )}
 
       {/* What reaches this guest. SSH included, marked derived. */}
       <Section title="Network">
@@ -616,6 +621,46 @@ function Activity({ instanceId }: { instanceId: string }) {
  * worse appears to work and then shows the row again on the next poll, is worse
  * than offering nothing.
  */
+/** What the instance arrived with, and how to use it once it is ready. */
+function InstanceAppSection({
+  instanceId,
+  state,
+}: {
+  instanceId: string
+  state: AppState | null
+}) {
+  const { data: app } = useInstanceApp(instanceId, state)
+  if (!app) return null
+  return (
+    <Section title={app.name}>
+      <div className="space-y-3 px-4 py-3 text-sm text-text-muted">
+        {app.state === 'installing' && (
+          <p>Being set up inside the VM. This usually takes a few minutes.</p>
+        )}
+        {app.state === 'failed' && (
+          <p>
+            <span className="text-danger">It could not be set up.</span> The VM is running.
+            Its log is <code>/var/log/cloud-init-output.log</code>, and{' '}
+            <code>sudo app-setup</code> inside it tries again.
+          </p>
+        )}
+        {app.state === 'ready' &&
+          app.steps.map((step) => (
+            <div key={step.label}>
+              <div className="mb-1.5 text-xs text-text-subtle">{step.label}</div>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded border border-border bg-surface px-2.5 py-1.5 data text-xs text-text-muted">
+                  {step.text}
+                </code>
+                <CopyButton value={step.text} title={`Copy: ${step.label}`} />
+              </div>
+            </div>
+          ))}
+      </div>
+    </Section>
+  )
+}
+
 function InstanceForwards({
   instanceId,
   guestOs,

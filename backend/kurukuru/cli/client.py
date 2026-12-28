@@ -310,6 +310,12 @@ class ApiClient:
     def isos(self) -> list[dict]:
         return self.request("GET", "/isos")
 
+    def apps(self) -> list[dict]:
+        return self.request("GET", "/apps")
+
+    def instance_app(self, instance_id: str) -> dict:
+        return self.request("GET", f"/instances/{instance_id}/app")
+
     def ssh_key(self) -> dict:
         return self.request("GET", "/ssh-key")
 

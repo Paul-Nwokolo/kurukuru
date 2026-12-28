@@ -49,6 +49,8 @@ _MARKS = {
     "reconciled": ("=", "yellow"),
     "image_import": ("^", "cyan"),
     "auto_restarted": ("^!", "yellow"),
+    "app_ready": ("*", "green"),
+    "app_failed": ("x", "red"),
 }
 
 #: Kinds accepted for --kind, kept in sync with the API's enum by the test that

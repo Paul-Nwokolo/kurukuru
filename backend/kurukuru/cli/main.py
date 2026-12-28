@@ -29,6 +29,7 @@ from kurukuru.cli import (
     commands_instances,
     commands_snapshots,
     commands_user_data,
+    commands_apps,
     commands_volumes,
     commands_system,
     serve,
@@ -92,6 +93,7 @@ commands_system.register(app)
 serve.register(app)
 commands_events.register(app)
 commands_user_data.register(app)
+commands_apps.register(app)
 app.add_typer(commands_auth.auth_app, name="auth")
 app.add_typer(commands_images.images_app, name="images")
 app.add_typer(commands_images.isos_app, name="isos")

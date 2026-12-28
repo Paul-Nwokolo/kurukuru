@@ -4651,6 +4651,44 @@ marketplace (`.claude-plugin/marketplace.json`).
 **Not a security boundary.** A command without `--project` still reaches
 everything, and a machine can reach programs listening on the host.
 
+## 93. A ready-made app is a cloud-config, and the guest reports over its serial console
+
+**Context.** Somebody who wants a database does not want to write a cloud-config.
+And an instance is Running when SSH answers, which is minutes before anything
+installed on first boot is usable.
+
+**Decision.** An app (`apps.py`) is a script, a size, its ports and a few lines on
+how to use it. It is merged between our cloud-config and the user's own, so the
+user's settings win and their commands run after it.
+
+- **The guest writes `APP-SETUP ready` or `failed` to its serial console**, which
+  QEMU already copies to a file on the host. The reconciler reads the end of that
+  file, so news takes up to 30 s to show. The alternatives were a route the guest
+  calls, which is a way into the API from inside a VM, and polling over SSH, which
+  needs a private key the server may not have.
+- **It is a status, not evidence.** Anything in the guest can write that line, about
+  itself only.
+- **Ready is final, failed is not.** `sudo app-setup` in the guest runs the setup
+  again. A machine stopped part way through says failed at its next boot, because
+  cloud-init runs the script once.
+- **Built-in Ubuntu image only.** The scripts use its package names.
+- **Ubuntu's own packages only**, which apt verifies. Docker is therefore Ubuntu's
+  `docker.io`, not Docker's own build. An app that downloads anything else needs a
+  pinned checksum.
+- **PostgreSQL's password is made in the guest and stays there**, in a file only the
+  login can read. So it is not in our database, its backups, or in front of a
+  viewer.
+- **PostgreSQL accepts connections from the user network's gateway only.** That is
+  this computer, but also every other VM on it, since they reach the host's
+  loopback. The password is what keeps them out.
+- **A port in use here moves to the next one**, up to 50 further, so a PostgreSQL
+  already installed does not stop a launch.
+- **A clone keeps the app and gets a port of its own**, and the same password.
+
+**Measured** on Windows with WHPX, from launch to ready: Docker 99 s, PostgreSQL
+89 s, with the base image already downloaded, and 150 s with two machines
+installing while the test suite ran. Not run on Linux.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on

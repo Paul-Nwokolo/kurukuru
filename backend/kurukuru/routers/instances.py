@@ -30,6 +30,7 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, WebSocket, status
 from sqlmodel import Session, select
 
+from kurukuru.apps import APPS, App, AppState, get_app, state_in_console
 from kurukuru.cloud_init import CloudInitError, build_cloud_init
 from kurukuru.cloud_init import cleanup as cleanup_cloud_init
 from kurukuru.config import Settings, get_settings
@@ -315,6 +316,41 @@ class ResolvedSizing:
     label: str
 
 
+def _resolve_app(payload: InstanceCreate, image: Image | None) -> App | None:
+    """The ready-made app a launch asks for, or a refusal that says why not."""
+    if payload.app is None:
+        return None
+    app = get_app(payload.app)
+    if app is None:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"No app called '{payload.app}'. There are: "
+                f"{', '.join(a.id for a in APPS)}."
+            ),
+        )
+    if payload.iso or payload.guest_os is GuestOS.WINDOWS or (
+        image is not None and image.source is not ImageSource.BUILTIN
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=f"{app.name} is set up on the built-in Ubuntu image only.",
+        )
+    return app
+
+
+def _check_app_sizing(app: App, sizing: ResolvedSizing) -> None:
+    if sizing.memory_mb < app.memory_mb or sizing.disk_gb < app.disk_gb:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"{app.name} needs at least {app.memory_mb} MB of memory and "
+                f"{app.disk_gb} GB of disk; this asks for {sizing.memory_mb} MB "
+                f"and {sizing.disk_gb} GB."
+            ),
+        )
+
+
 def _resolve_sizing(payload: InstanceCreate, settings: Settings) -> ResolvedSizing:
     """Turn a request's preset and/or explicit numbers into one shape.
 
@@ -324,6 +360,17 @@ def _resolve_sizing(payload: InstanceCreate, settings: Settings) -> ResolvedSizi
     what they ended up with.
     """
     preset_name = (payload.preset or payload.flavor or "").strip().lower()
+    # ``flavor`` has a default, so only a preset the caller sent counts as one.
+    sized = payload.preset or "flavor" in payload.model_fields_set
+    app = get_app(payload.app) if payload.app and not sized else None
+    if app is not None:
+        # No preset named: the app knows its size better than the first preset.
+        return ResolvedSizing(
+            cpus=payload.cpus if payload.cpus is not None else app.cpus,
+            memory_mb=payload.memory_mb if payload.memory_mb is not None else app.memory_mb,
+            disk_gb=payload.disk_gb if payload.disk_gb is not None else app.disk_gb,
+            label=CUSTOM_PRESET,
+        )
     spec = settings.flavors.get(preset_name)
     if preset_name and spec is None:
         raise HTTPException(
@@ -774,6 +821,7 @@ def reconcile_all(session: Session, registry: EngineRegistry) -> int:
     # change that a later rollback undoes, so nothing is emitted until the one
     # commit below has actually landed.
     corrections: list[tuple[str, str, tuple, tuple]] = []
+    app_news: list[tuple[str, str, str, AppState]] = []
     for instance in rows:
         actual = listings.get(instance.engine)
         if actual is None:
@@ -798,8 +846,14 @@ def reconcile_all(session: Session, registry: EngineRegistry) -> int:
             session.add(instance)
             corrections.append((instance.id, instance.name, before, after))
             updated += 1
-    if updated:
+        app_state = _sync_app_state(registry.get(instance.engine), instance)
+        if app_state is not None:
+            session.add(instance)
+            app_news.append((instance.id, instance.name, instance.app or "", app_state))
+    if updated or app_news:
         session.commit()
+    for news in app_news:
+        _record_app_state(*news)
 
     # The event nobody could see before this existed. A VM stopped from outside
     # the API, a hypervisor that dropped a guest, an address that appeared late:
@@ -1066,6 +1120,7 @@ def _provision_job(instance_id: str) -> None:
                     # same value today; passing the row is what guarantees
                     # they stay the same value after the setting changes.
                     vm_user=instance.ssh_user,
+                    app=get_app(instance.app) if instance.app else None,
                 )
             except NoUsableKeysError as exc:
                 # Every selected key was deleted before we got here. Booting a
@@ -1114,6 +1169,9 @@ def _provision_job(instance_id: str) -> None:
             session, compute, instance, settings, expect_ip=options.seed_cloud_init
         )
 
+        if instance.app:
+            _open_app_ports(session, settings, compute, instance)
+
         # The launch call returned without raising, so the VM exists. Whether it
         # published an address is a separate question — `degraded` answers that,
         # and the summary says which of the two happened rather than claiming a
@@ -1128,6 +1186,66 @@ def _provision_job(instance_id: str) -> None:
                 else "The VM launched but published no address within the settle window."
             ),
         )
+
+
+#: How far past an app's usual port to look for one nobody is using.
+_APP_PORT_TRIES = 50
+
+
+def _open_app_ports(
+    session: Session, settings: Settings, compute: ComputeEngine, instance: Instance
+) -> None:
+    """Forward what the instance's app listens on, to the nearest free port.
+
+    A failure is recorded and does not fail the launch: the VM is up, and the
+    port can be forwarded by hand.
+    """
+    from kurukuru.routers.networks import open_nearest_forward
+
+    app = get_app(instance.app or "")
+    if app is None or not compute.supports_port_forwards:
+        return
+    for port in app.ports:
+        forward = open_nearest_forward(
+            session, settings, compute, instance,
+            guest_port=port.guest, description=port.description, tries=_APP_PORT_TRIES,
+        )
+        if forward is None:
+            logger.warning("No host port found for %s on '%s'", app.name, instance.name)
+
+
+def _sync_app_state(compute: ComputeEngine, instance: Instance) -> AppState | None:
+    """Take up what the guest says about its app. Returns the state if it is news.
+
+    Ready is final. Failed is not: the setup can be run again by hand.
+    """
+    if instance.status is not InstanceStatus.RUNNING or instance.app_state not in (
+        AppState.INSTALLING.value, AppState.FAILED.value
+    ):
+        return None
+    state = state_in_console(compute.read_console(instance.name))
+    if state in (None, AppState.INSTALLING) or state.value == instance.app_state:
+        return None
+    instance.app_state = state.value
+    _touch(instance)
+    return state
+
+
+def _record_app_state(instance_id: str, name: str, app_id: str, state: AppState) -> None:
+    app = get_app(app_id)
+    label = app.name if app is not None else app_id
+    ready = state is AppState.READY
+    record_event(
+        EventKind.APP_READY if ready else EventKind.APP_FAILED,
+        f"{label} is ready" if ready else f"{label} could not be set up",
+        instance_id=instance_id,
+        instance_name=name,
+        actor=EventActor.RECONCILER,
+        detail=None if ready else (
+            "The VM is running. Its log is /var/log/cloud-init-output.log, and "
+            "sudo app-setup tries again."
+        ),
+    )
 
 
 def _clone_job(source_id: str, clone_id: str) -> None:
@@ -1211,6 +1329,8 @@ def _clone_job(source_id: str, clone_id: str) -> None:
         finally:
             cleanup_cloud_init(cloud_init_path)
 
+        if clone.app:
+            _open_app_ports(session, settings, compute, clone)
         _settle_after_launch(session, compute, clone, settings, expect_ip=True)
         record_event(
             EventKind.PROVISIONING_SUCCEEDED,
@@ -1424,6 +1544,9 @@ def create_instance(
         image = _resolve_launch_image(session, payload.image_id)
         if image is not None:
             image_id = image.id
+    app = _resolve_app(payload, image)
+    if app is not None:
+        _check_app_sizing(app, sizing)
 
     # Names are unique among *live* instances only. Terminated rows are kept as
     # an audit trail and must not reserve their name forever — the hypervisor
@@ -1500,6 +1623,8 @@ def create_instance(
         # the guest agree by construction — and a later change to the default
         # cannot reach back and rewrite what this VM was built with.
         ssh_user=settings.default_vm_user,
+        app=app.id if app is not None else None,
+        app_state=AppState.INSTALLING.value if app is not None else None,
     )
     session.add(instance)
     session.commit()
@@ -1515,7 +1640,7 @@ def create_instance(
         source = image.name if image is not None else "the built-in image"
     record_event(
         EventKind.CREATED,
-        f"Created from {source}",
+        f"Created from {source}" + (f" with {app.name}" if app is not None else ""),
         instance=instance,
         detail=(
             f"{sizing.cpus} vCPU / {sizing.memory_mb} MB / {sizing.disk_gb} GB, "
@@ -1768,6 +1893,10 @@ def clone_instance(
         # current default would hand the user an SSH command for an account
         # that does not exist inside the filesystem they just copied.
         ssh_user=source.ssh_user,
+        # On the copied disk already, so it is not set up a second time. The
+        # copy says how it went at every boot, like the original.
+        app=source.app,
+        app_state=source.app_state,
     )
     session.add(clone)
     session.commit()

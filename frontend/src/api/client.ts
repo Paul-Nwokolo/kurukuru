@@ -397,6 +397,9 @@ export interface Instance {
   user_data: string | null
   /** There is user-data, and this account may not read it. */
   user_data_hidden: boolean
+  /** The ready-made app it was launched with, and how its setup went. */
+  app: string | null
+  app_state: AppState | null
 }
 
 export interface EngineInfo {
@@ -941,6 +944,8 @@ export type EventKind =
   | 'reconciled'
   | 'image_import'
   | 'auto_restarted'
+  | 'app_ready'
+  | 'app_failed'
 
 /** Which part of the system acted. The person, when there was one, is `username`. */
 export type EventActor = 'api' | 'reconciler' | 'system'
@@ -1207,6 +1212,7 @@ export interface CreateInstancePayload {
    * Refused for ISO instances, which have no cloud-init to read it.
    */
   user_data?: string | null
+  app?: string
 }
 
 export interface UserDataProblem {
@@ -1224,6 +1230,35 @@ export interface UserDataCheck {
 }
 
 /** Looks for mistakes without launching anything. */
+export type AppState = 'installing' | 'ready' | 'failed'
+
+/** Something a VM can arrive with already set up. The sizes are minimums. */
+export interface ReadyMadeApp {
+  id: string
+  name: string
+  summary: string
+  cpus: number
+  memory_mb: number
+  disk_gb: number
+}
+
+export interface InstanceApp {
+  id: string
+  name: string
+  state: AppState
+  steps: { label: string; text: string }[]
+}
+
+export async function getApps(): Promise<ReadyMadeApp[]> {
+  const { data } = await http.get<ReadyMadeApp[]>('/apps')
+  return data
+}
+
+export async function getInstanceApp(id: string): Promise<InstanceApp> {
+  const { data } = await http.get<InstanceApp>(`/instances/${id}/app`)
+  return data
+}
+
 export async function checkUserData(userData: string): Promise<UserDataCheck> {
   const { data } = await http.post<UserDataCheck>('/user-data/check', { user_data: userData })
   return data

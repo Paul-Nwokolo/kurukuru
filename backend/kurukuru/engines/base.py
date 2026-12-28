@@ -258,6 +258,13 @@ class ComputeEngine(ABC):
         """Copy a stopped instance's disk into a new instance's directory."""
         raise NotImplementedError
 
+    def read_console(self, name: str) -> str:
+        """What the guest has written to its serial console since it booted.
+
+        Empty when there is nothing, or the driver keeps no such record.
+        """
+        return ""
+
     def add_port_forward(self, name: str, spec: str) -> None:
         """Add a host port forward, applying it live where the driver can."""
 
