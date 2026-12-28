@@ -154,7 +154,12 @@ def live(monkeypatch, tmp_path):
 
 
 def first(lines) -> dict:
-    return json.loads(next(line for line in lines if line.startswith("data: "))[6:])
+    """The next event, or a failure after 15 seconds of nothing."""
+    for line in lines:
+        assert line != ": still here", "no event came"
+        if line.startswith("data: "):
+            return json.loads(line[6:])
+    raise AssertionError("the stream ended")
 
 
 def record(name: str, kind: EventKind = EventKind.STARTED, instance_id: str | None = None):
