@@ -1208,7 +1208,8 @@ def _open_app_ports(
     for port in app.ports:
         forward = open_nearest_forward(
             session, settings, compute, instance,
-            guest_port=port.guest, description=port.description, tries=_APP_PORT_TRIES,
+            guest_port=port.guest, description=port.description,
+            first=port.host or port.guest, tries=_APP_PORT_TRIES,
         )
         if forward is None:
             logger.warning("No host port found for %s on '%s'", app.name, instance.name)

@@ -4686,6 +4686,15 @@ user's settings win and their commands run after it.
   is taken from each request and not stored. A page may therefore hold links to the
   port it was written at. Scheduled jobs run from cron, since WordPress would
   otherwise start them by calling that address.
+- **Kubernetes is K3s**, one program made for a single machine, with its container
+  images downloaded as a checked file and not pulled from a registry. The node has a
+  fixed name: named after the machine, a clone would be a new node, waiting for the
+  old one's work to come back.
+- **The cluster's access file is copied out by the user**, not by us, and is a full
+  administrator's key. A clone has the same one.
+- **An app can ask for a different port on this computer.** The cluster's web server
+  is on port 80, which an ordinary user on Linux may not listen on, so it is
+  looked for from 8080.
 - **Setup can be run again after a normal stop**, because it first lets dpkg finish
   what it had unpacked. After a power cut it may not work: a machine killed during
   the install came back with configuration files of zero length, which nothing
@@ -4703,7 +4712,8 @@ user's settings win and their commands run after it.
 **Measured** on Windows with WHPX, from launch to ready: Docker 99 s, PostgreSQL
 89 s, with the base image already downloaded, and 150 s with two machines
 installing while the test suite ran. WordPress 209 s with two machines installing.
-Not run on Linux.
+Kubernetes 22 minutes on a connection of 0.3 to 0.7 MB/s, nearly all of it
+downloading about 280 MB. Not run on Linux.
 
 ## 94. Kurukuru runs as a Microsoft Store package; what Smart App Control makes of it is not known
 

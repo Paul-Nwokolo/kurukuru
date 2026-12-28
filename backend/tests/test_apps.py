@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 import socket
@@ -11,7 +12,7 @@ import pytest
 import yaml
 from sqlmodel import Session, select
 
-from kurukuru.apps import APPS, AppState, cloud_config, get_app, state_in_console
+from kurukuru.apps import _FETCH, APPS, AppState, cloud_config, get_app, state_in_console
 from kurukuru.cli import commands_apps
 from kurukuru.cloud_init import render_user_data
 from kurukuru.engines import EngineRegistry
@@ -78,17 +79,48 @@ def test_an_apps_scripts_are_valid_shell(app):
 def test_setup_run_again_first_finishes_what_a_stop_interrupted(app):
     """apt refuses everything until dpkg has configured what it unpacked."""
     script = cloud_config(app, "someone")["write_files"][0]["content"]
+    if "apt install" not in script:
+        pytest.skip("installs no packages")
     assert 0 < script.index("dpkg --configure -a") < script.index("apt update")
 
 
+@pytest.mark.parametrize("right", [True, False])
+def test_a_download_is_kept_only_if_it_is_what_was_expected(tmp_path, right):
+    sh = shutil.which("sh")
+    if sh is None or shutil.which("curl") is None:
+        pytest.skip("no sh or curl here")
+    (tmp_path / "there").write_bytes(b"hello")
+    expected = hashlib.sha256(b"hello" if right else b"other").hexdigest()
+    url = (tmp_path / "there").as_uri()
+    done = subprocess.run(
+        [sh, "-c", f"set -eu\n{_FETCH}fetch '{url}' {expected} here"],
+        cwd=tmp_path, capture_output=True,
+    )
+    assert (done.returncode == 0) is right, done.stderr.decode()
+    assert (tmp_path / "here").exists() is right
+
+
 @pytest.mark.parametrize("app", APPS, ids=lambda a: a.id)
-def test_a_download_is_checked_before_it_is_unpacked(app):
-    if "curl" not in app.script or "https://" not in app.script:
-        pytest.skip("only uses packages")
-    fetched = app.script.index("https://")
-    checked = app.script.index("sha256sum -c", fetched)
-    assert app.script.index("tar -x") > checked
-    assert re.search(r"^sha256=[0-9a-f]{64}$", app.script, re.MULTILINE)
+def test_an_app_downloads_only_through_that_check(app):
+    script = app.script.replace(_FETCH, "")
+    assert not re.search(r"\bwget\b|curl[^\n]*https:", script)
+    assert len(re.findall(r"^\s*fetch ", script, re.MULTILINE)) == len(
+        re.findall(r"^\w+=[0-9a-f]{64}$", script, re.MULTILINE)
+    )
+
+
+def test_a_cluster_in_use_is_ready_whatever_its_web_server_answers():
+    """Waiting for "not found" made setup, run again, fail once a site was there."""
+    script = get_app("kubernetes").script
+    assert 'curl -s -m 5 -o /dev/null "http://$address/"; do' in script
+    assert "http_code" not in script
+
+
+def test_a_port_below_1024_is_not_asked_for_on_this_computer(client):  # noqa: F811
+    instance = _launch(client, "k8s", "kubernetes")
+    forwards = client.get(f"/instances/{instance['id']}/forwards").json()
+    hosts = {f["guest_port"]: f["host_port"] for f in forwards}
+    assert hosts[80] >= 8080 and hosts[6443] >= 6443
 
 
 def test_the_users_own_commands_run_after_the_apps():
