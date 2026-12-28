@@ -52,6 +52,9 @@ export const API_ORIGIN = import.meta.env.DEV
 /** Base every request is joined to. */
 export const API_URL = `${API_ORIGIN}${API_PREFIX}`
 
+/** Server-sent events: one message each time something happens. */
+export const EVENT_STREAM_URL = `${API_URL}/events/stream`
+
 // Default timeout for fast reads (health, list, flavors, create-202).
 const http = axios.create({
   baseURL: API_URL,

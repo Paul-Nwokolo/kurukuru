@@ -906,6 +906,31 @@ unknown instance rather than an empty list, so a typo is distinguishable from
 an instance that has no events. Terminated instances still answer — their row
 is retained, and their history with it.
 
+### `GET /events/stream` → 200
+
+The same events as they happen, as
+[server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events).
+Takes `instance_id` and `kind`, like `GET /events`.
+
+```
+$ curl -N -H "Authorization: Bearer $TOKEN" http://127.0.0.1:7842/api/events/stream
+: connected
+
+id: 5b0c...
+data: {"id":"5b0c...","instance_name":"web-01","kind":"provisioning_succeeded",...}
+```
+
+- Only what happens from now on. Send `Last-Event-ID` with the last `id` you had
+  to get what you missed first; browsers do that by themselves.
+- A line starting with `:` is not an event. One is sent every 15 seconds, so
+  silence for longer means the connection is dead.
+- **To wait for a state without missing it:** open the stream, read the instance,
+  and read it again after each message.
+- It ends when the server stops, within 15 seconds of the credential being
+  revoked, or if the reader falls 200 events behind. Reconnect with
+  `Last-Event-ID`.
+- 503 when 100 streams are already open.
+
 ### Retention
 
 Events are pruned once at startup, by age alone: `KURUKURU_EVENT_RETENTION_DAYS`,

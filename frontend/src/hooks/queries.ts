@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useSelectedProject } from '../lib/project'
 import {
+  EVENT_STREAM_URL,
   checkUserData,
   createInstance,
   createSnapshot,
@@ -211,6 +212,71 @@ export const RECONCILE_KEY = ['reconcile'] as const
 /** Whether a manual reconcile is running right now. */
 export function useIsReconciling(): boolean {
   return useIsMutating({ mutationKey: RECONCILE_KEY }) > 0
+}
+
+/** What any event can have changed. The rest is polled or changed only here. */
+const LIVE_KEYS = [
+  ['instance'],
+  queryKeys.events,
+  queryKeys.images,
+  queryKeys.volumes,
+  ['volume'],
+  queryKeys.capacity,
+]
+
+/**
+ * Refresh what is on screen the moment something happens to it.
+ *
+ * On top of polling, never instead of it: an address appearing or memory in use
+ * is not an event, and a stream that will not open costs nothing but seconds.
+ *
+ * Open only while the tab is visible. A browser allows six connections to one
+ * server, across all its tabs, and a stream holds one for as long as it is open:
+ * six forgotten tabs would leave none for the seventh to load with.
+ */
+export function useLiveUpdates() {
+  const qc = useQueryClient()
+  useEffect(() => {
+    let source: EventSource | null = null
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let refresh: ReturnType<typeof setTimeout> | undefined
+
+    const refreshSoon = () => {
+      // Several events often arrive together; one refetch answers them all.
+      clearTimeout(refresh)
+      refresh = setTimeout(() => {
+        for (const queryKey of LIVE_KEYS) void qc.invalidateQueries({ queryKey })
+        // Not while a manual reconcile runs; see useInstances.
+        if (qc.isMutating({ mutationKey: RECONCILE_KEY }) === 0) {
+          void qc.invalidateQueries({ queryKey: ['instances'] })
+        }
+      }, 100)
+    }
+    const close = () => {
+      clearTimeout(retry)
+      source?.close()
+      source = null
+    }
+    const open = () => {
+      close()
+      source = new EventSource(EVENT_STREAM_URL, { withCredentials: true })
+      source.onmessage = refreshSoon
+      source.onerror = () => {
+        // The browser reconnects by itself after a lost connection, but gives
+        // up for good on an error answer.
+        if (source?.readyState === EventSource.CLOSED) retry = setTimeout(open, 30_000)
+      }
+    }
+    const follow = () => (document.hidden ? close() : open())
+
+    follow()
+    document.addEventListener('visibilitychange', follow)
+    return () => {
+      document.removeEventListener('visibilitychange', follow)
+      clearTimeout(refresh)
+      close()
+    }
+  }, [qc])
 }
 
 export function useInstances(includeTerminated: boolean) {

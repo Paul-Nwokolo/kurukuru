@@ -63,22 +63,11 @@ worth so the reasoning is not re-derived, and so a "no" does not read as
 question it waited for, which rules to check against, is answered in
 [DECISIONS #90](DECISIONS.md): cloud-init's own, as warnings.
 
-### An event stream for CI
+### ~~An event stream for CI~~ — done
 
-**The idea.** SSE or a WebSocket at `/events/stream`, broadcasting what
-`record_event()` already writes, so a script can block on "instance is Running"
-instead of polling every few seconds.
-
-**Why it is worth doing.** Provisioning from a script is a real use of this, and
-`while true; sleep 5` is the current answer. A stream would make integration
-tests react the moment a VM is ready rather than up to a poll interval later.
-
-**What it needs first.** The events table is the natural source, and the
-plumbing largely exists — `record_event()` is already the single writer. The
-open question is what happens to a subscriber that stops reading: a local tool
-with one user is exactly where an unbounded buffer goes unnoticed until it is a
-memory leak. Not hard, but not free either, and polling loopback every three
-seconds costs approximately nothing today.
+`GET /events/stream` and `kurukuru events --follow`. What happens to a
+subscriber that stops reading: it is disconnected 200 events behind, and picks up
+from the table ([DECISIONS #91](DECISIONS.md)).
 
 ### Linked clones
 

@@ -24,6 +24,11 @@ Design decisions behind these changes are recorded in
   ([DECISIONS #90](docs/DECISIONS.md)).
 - **`kurukuru launch --user-data FILE`**, so a cloud-config can be given from the
   terminal. Until now that needed the dashboard or the API.
+- **Events as they happen.** `kurukuru events --follow` prints them live, and
+  with `--json` one per line for a script; `GET /events/stream` is the same as
+  server-sent events. The dashboard uses it, so a change made elsewhere shows at
+  once and not at its next refresh
+  ([DECISIONS #91](docs/DECISIONS.md)).
 
 ### Fixed
 

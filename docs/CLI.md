@@ -346,7 +346,12 @@ kurukuru events                       # everything, newest first
 kurukuru events web-01                # one instance's history
 kurukuru events web-01 --kind stopped
 kurukuru events --limit 200 --json
+kurukuru events --follow              # new ones as they happen, until Ctrl-C
+kurukuru events --follow --json       # ...one JSON document per line
 ```
+
+`--follow` keeps going when the backend restarts, and prints what it missed.
+To wait for one VM to be ready, `launch --wait` is simpler.
 
 ```
    AGE  EVENT                                       BY

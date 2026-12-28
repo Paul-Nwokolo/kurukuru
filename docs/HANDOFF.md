@@ -24,8 +24,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing claimed | Live event updates: scripts and the dashboard are told when a VM changes, instead of polling |
-| Branch | None | `feat/live-events` |
+| Now | Nothing claimed | Nothing, once `feat/live-events` is merged |
+| Branch | None | `feat/live-events`: events as they happen (DECISIONS #91). Needs only its pull request merged |
 | Done | Items 1 to 4 run, except a Windows guest in item 1. All pass, item 1 with the fix of #10; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16) |
 | After that | LINUX_LAPTOP_TESTS item 1 step 4 (a Windows guest) | Nothing claimed |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |

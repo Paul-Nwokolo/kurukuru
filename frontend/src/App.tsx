@@ -19,7 +19,7 @@ import { Button } from './ui/Button'
 import { Alert } from './ui/Feedback'
 import { Checkbox } from './ui/Field'
 import { LaunchModal } from './components/LaunchModal'
-import { useInstances } from './hooks/queries'
+import { useInstances, useLiveUpdates } from './hooks/queries'
 import type { Instance } from './api/client'
 
 export default function App() {
@@ -36,6 +36,7 @@ export default function App() {
   const detailId = instanceIdFromPath(path)
   const view = viewFromPath(path)
 
+  useLiveUpdates()
   const { data: instances, isLoading } = useInstances(includeTerminated)
 
   /*

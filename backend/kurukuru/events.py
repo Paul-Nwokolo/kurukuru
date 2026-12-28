@@ -37,7 +37,15 @@ from sqlmodel import Session, delete, select
 
 from kurukuru.caller import current_caller
 from kurukuru.database import engine as db_engine
-from kurukuru.models import EventActor, EventKind, Instance, InstanceEvent, _utcnow
+from kurukuru.event_feed import FeedItem, feed
+from kurukuru.models import (
+    EventActor,
+    EventKind,
+    Instance,
+    InstanceEvent,
+    InstanceEventRead,
+    _utcnow,
+)
 
 logger = logging.getLogger("kurukuru.events")
 
@@ -45,6 +53,16 @@ logger = logging.getLogger("kurukuru.events")
 #: megabyte of stderr) would bloat every listing that reads it. Truncated with
 #: a marker so it is obvious the text was cut rather than the error being odd.
 _MAX_DETAIL_CHARS = 4000
+
+
+def as_feed_item(row: InstanceEvent) -> FeedItem:
+    """An event as streams send it: the same JSON ``GET /events`` returns."""
+    return FeedItem(
+        id=row.id,
+        instance_id=row.instance_id,
+        kind=EventKind(row.kind).value,
+        body=InstanceEventRead.model_validate(row, from_attributes=True).model_dump_json(),
+    )
 
 
 def record_event(
@@ -74,20 +92,23 @@ def record_event(
         # Refresh runs the reconciler, but the correction is still its own.
         caller = current_caller() if actor is EventActor.API else None
         with Session(db_engine) as session:
-            session.add(
-                InstanceEvent(
-                    instance_id=instance_id,
-                    instance_name=instance_name or "",
-                    kind=kind,
-                    actor=actor,
-                    username=caller.username if caller else None,
-                    via=caller.via if caller else None,
-                    token_name=caller.token_name if caller else None,
-                    summary=summary[:500],
-                    detail=detail,
-                )
+            row = InstanceEvent(
+                instance_id=instance_id,
+                instance_name=instance_name or "",
+                kind=kind,
+                actor=actor,
+                username=caller.username if caller else None,
+                via=caller.via if caller else None,
+                token_name=caller.token_name if caller else None,
+                summary=summary[:500],
+                detail=detail,
             )
+            session.add(row)
             session.commit()
+            # After the commit, so a reader that is told about an event can
+            # always find it, and what it describes, in the database.
+            if feed.listening:
+                feed.publish(as_feed_item(row))
     except Exception:  # noqa: BLE001 - see the module docstring: never control flow
         logger.exception(
             "Could not record event %s for %s", kind.value, instance_name or instance_id
