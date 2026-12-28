@@ -16,6 +16,7 @@ import {
   useHostCapacity,
   useImages,
   useProjects,
+  useApps,
   useIsos,
   useKeyPairs,
   useLaunchInstance,
@@ -33,6 +34,7 @@ const LAUNCH_FORM_ID = 'launch-instance-form'
 /** Sentinel for "no explicit image" — the server then resolves the built-in
  *  one. A real id would be wrong: the built-in row's id differs per install. */
 const BUILTIN_IMAGE_CHOICE = '__builtin__'
+const NO_APP = '__none__'
 
 /**
  * The launch flow is organised by *what the user wants*, not by which QEMU
@@ -155,6 +157,11 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
   // — the same key every instance got before this selector existed.
   const [selectedKeys, setSelectedKeys] = useState<string[] | null>(null)
   const [userData, setUserData] = useState('')
+  const { data: apps } = useApps(open)
+  const [appId, setAppId] = useState<string | null>(null)
+  // Apps are set up on the built-in image only; the API refuses the rest.
+  const appsOffered = mode === 'image' && imageId === null && guestOs !== 'windows'
+  const app = appsOffered ? (apps?.find((a) => a.id === appId) ?? null) : null
   // Never sent for an ISO or Windows: neither has a cloud-init to read it.
   const userDataUsed = mode !== 'iso' && guestOs !== 'windows' && userData.trim() !== ''
   const userDataCheck = useUserDataCheck(userDataUsed ? userData : '')
@@ -186,6 +193,7 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
     setLaunched(null)
     setSelectedKeys(null)
     setUserData('')
+    setAppId(null)
   }, [open])
 
   // Default the selection to the orchestrator key once the catalog arrives.
@@ -242,7 +250,25 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
 
   const nameValid = NAME_PATTERN.test(name)
   const showNameError = touched && name.length > 0 && !nameValid
-  const sizeError = capacitySizeError(capacity, { cpus, memoryMb, diskGb })
+  const appTooSmall = app && (memoryMb < app.memory_mb || diskGb < app.disk_gb)
+  const sizeError = appTooSmall
+    ? `${app.name} needs at least ${formatMemory(app.memory_mb)} of memory and ${app.disk_gb} GB of disk.`
+    : capacitySizeError(capacity, { cpus, memoryMb, diskGb })
+
+  const chooseApp = (id: string | null) => {
+    setAppId(id)
+    const chosen = apps?.find((a) => a.id === id)
+    if (!chosen) {
+      // Back to the presets, unless the size was typed in before the app.
+      if (app && cpus === app.cpus && memoryMb === app.memory_mb && diskGb === app.disk_gb)
+        setCustom(false)
+      return
+    }
+    setCustom(true)
+    setCpus(chosen.cpus)
+    setMemoryMb(chosen.memory_mb)
+    setDiskGb(chosen.disk_gb)
+  }
   // In image mode a null selection is meaningful: the server resolves the
   // built-in Ubuntu image, which is precisely what the old "quick launch"
   // did. Only an ISO launch genuinely requires a choice.
@@ -279,6 +305,7 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
           ? {}
           : { keypair_ids: selectedKeys }),
         ...(userDataUsed ? { user_data: userData } : {}),
+        ...(app ? { app: app.id } : {}),
         // Omitted for "All projects", which the backend reads as the default
         // project — the same place every instance went before projects existed.
         ...(projectId ? { project_id: projectId } : {}),
@@ -311,6 +338,13 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
         <div className="space-y-4 p-5">
           <p className="text-sm text-text-muted">
             Provisioning runs in the background — the row turns Running when it is ready.
+            {launched.app && (
+              <>
+                {' '}
+                Its app is installed after that, which takes a few minutes; the instance's
+                page says when it is ready and how to use it.
+              </>
+            )}
           </p>
 
           {sshCapable ? (
@@ -573,6 +607,20 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
             ]}
             selected={imageId ?? BUILTIN_IMAGE_CHOICE}
             onSelect={(id) => setImageId(id === BUILTIN_IMAGE_CHOICE ? null : id)}
+          />
+        )}
+
+        {appsOffered && !!apps?.length && (
+          <Picker
+            label="Ready-made app"
+            loading={false}
+            empty={null}
+            items={[
+              { id: NO_APP, label: 'None', hint: 'a plain Ubuntu machine' },
+              ...apps.map((a) => ({ id: a.id, label: a.name, hint: a.summary })),
+            ]}
+            selected={app?.id ?? NO_APP}
+            onSelect={(id) => chooseApp(id === NO_APP ? null : id)}
           />
         )}
 

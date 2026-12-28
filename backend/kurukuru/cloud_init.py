@@ -18,9 +18,11 @@ from pathlib import Path
 
 import yaml
 
+from kurukuru.apps import App
+from kurukuru.apps import cloud_config as app_cloud_config
 from kurukuru.config import Settings, get_settings
 from kurukuru.ssh_keys import SSHKeyError, get_public_key
-from kurukuru.user_data import UserDataError, render_merged
+from kurukuru.user_data import UserDataError, merge_cloud_config, render_merged
 
 logger = logging.getLogger("kurukuru.cloudinit")
 
@@ -91,6 +93,7 @@ def render_user_data(
     public_keys: list[str] | None = None,
     custom_user_data: str | None = None,
     vm_user: str | None = None,
+    app: App | None = None,
 ) -> str:
     """Return the complete ``#cloud-config`` document as text (no I/O).
 
@@ -103,6 +106,11 @@ def render_user_data(
     config = build_config(
         instance_name, settings, public_keys=public_keys, vm_user=vm_user
     )
+    if app is not None:
+        # Under the user's own, so theirs has the last word and runs after it.
+        config = merge_cloud_config(
+            config, app_cloud_config(app, vm_user or settings.default_vm_user)
+        )
     # The user's cloud-config is merged onto ours structurally, never appended
     # as text — see app.user_data. cloud-init requires the "#cloud-config"
     # header on the first line, and width is set high in there so long values
@@ -119,6 +127,7 @@ def build_cloud_init(
     public_keys: list[str] | None = None,
     custom_user_data: str | None = None,
     vm_user: str | None = None,
+    app: App | None = None,
 ) -> Path:
     """Render the cloud-config for ``instance_name`` to a YAML file and return its path.
 
@@ -131,6 +140,7 @@ def build_cloud_init(
         public_keys=public_keys,
         custom_user_data=custom_user_data,
         vm_user=vm_user,
+        app=app,
     )
 
     target_dir = _cloud_init_dir(settings)

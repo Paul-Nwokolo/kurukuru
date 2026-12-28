@@ -26,11 +26,13 @@ from sqlmodel import Session, select
 
 from kurukuru.config import Settings, get_settings
 from kurukuru.engines import (
+    ComputeEngine,
     ComputeEngineError,
     EngineRegistry,
     UnknownEngineError,
     get_engine_registry,
 )
+from kurukuru.engines.ports import is_port_free
 from kurukuru.database import engine as db_engine
 from kurukuru.database import get_session
 from kurukuru.events import record_event
@@ -252,6 +254,43 @@ def _check_collision(
                     f"launch fail. Pick a port outside every pool."
                 ),
             )
+
+
+def open_nearest_forward(
+    session: Session,
+    settings: Settings,
+    compute: ComputeEngine,
+    instance: Instance,
+    *,
+    guest_port: int,
+    description: str,
+    tries: int,
+) -> PortForward | None:
+    """Forward ``guest_port`` from the same port here, or the next free one."""
+    for host_port in range(guest_port, min(guest_port + tries, 65536)):
+        try:
+            _check_collision(
+                session, settings, instance,
+                PortForwardCreate(host_port=host_port, guest_port=guest_port),
+            )
+        except HTTPException:
+            continue
+        if not is_port_free(host_port):
+            continue
+        forward = PortForward(
+            instance_id=instance.id, host_port=host_port, guest_port=guest_port,
+            description=description,
+        )
+        try:
+            compute.add_port_forward(instance.name, forward.spec)
+        except ComputeEngineError as exc:
+            logger.info("Host port %s refused for '%s': %s", host_port, instance.name, exc)
+            continue
+        session.add(forward)
+        session.commit()
+        session.refresh(forward)
+        return forward
+    return None
 
 
 @router.get(

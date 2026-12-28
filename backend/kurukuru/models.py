@@ -969,6 +969,9 @@ class EventKind(str, Enum):
     #: able to tell "the backend did something to your VM without being asked"
     #: apart from both "you asked for this" and "a field was silently corrected".
     AUTO_RESTARTED = "auto_restarted"
+    #: A ready-made app finished setting itself up inside its VM, or did not.
+    APP_READY = "app_ready"
+    APP_FAILED = "app_failed"
 
 
 class EventActor(str, Enum):
@@ -1188,6 +1191,10 @@ class Instance(InstanceBase, table=True):
     #: to "iaas", which is correct for all of them because it is the only
     #: default that has ever shipped.
     ssh_user: str | None = Field(default=None)
+    #: The ready-made app this was launched with, an id from ``kurukuru.apps``,
+    #: and how its setup went. Null for an instance launched without one.
+    app: str | None = Field(default=None)
+    app_state: str | None = Field(default=None)
 
 
 class InstanceCreate(InstanceBase):
@@ -1256,6 +1263,8 @@ class InstanceCreate(InstanceBase):
     #: (see app/user_data.py). Refused for ISO instances, which have no
     #: cloud-init to read it.
     user_data: str | None = None
+    #: A ready-made app to set up on first boot; see ``GET /apps``.
+    app: str | None = None
     #: Boot media (filename within iso_dir). Setting this makes an ISO instance.
     iso: str | None = None
     #: Image to back the disk with; None means the built-in Ubuntu cloud image.
@@ -1373,6 +1382,8 @@ class InstanceRead(InstanceBase):
     #: builds an ssh command out of it, and a null there is a command that
     #: cannot be pasted.
     ssh_user: str | None = None
+    app: str | None = None
+    app_state: str | None = None
 
     @model_validator(mode="after")
     def _hide_user_data_from_viewers(self) -> InstanceRead:

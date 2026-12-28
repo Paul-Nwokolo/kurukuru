@@ -132,6 +132,7 @@ _RUNTIME_FILE = "runtime.json"
 _DISK_FILE = "disk.qcow2"
 _SEED_FILE = "seed.iso"
 _SERIAL_LOG = "qemu.log"
+_CONSOLE_TAIL_BYTES = 256 * 1024
 _PROCESS_LOG = "qemu-process.log"
 
 
@@ -1362,6 +1363,16 @@ class QemuEngine(ComputeEngine):
         """
         self.stop_instance(name)
         self.start_instance(name)
+
+    def read_console(self, name: str) -> str:
+        try:
+            with open(self._dir(name) / _SERIAL_LOG, "rb") as log:
+                # The end is the news, and a guest can write without limit.
+                log.seek(0, os.SEEK_END)
+                log.seek(max(0, log.tell() - _CONSOLE_TAIL_BYTES))
+                return log.read().decode("utf-8", errors="replace")
+        except OSError:
+            return ""
 
     def add_port_forward(self, name: str, spec: str) -> None:
         """Add a host port forward, live if the instance is running.

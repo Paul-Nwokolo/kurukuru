@@ -36,6 +36,7 @@ from kurukuru.cli.formats import (
 from kurukuru.cli.naming import CLI_NAME
 from kurukuru.cli.output import Output
 from kurukuru.cli.commands_projects import scoped_project_id
+from kurukuru.cli.commands_apps import print_app, wait_for_app
 from kurukuru.cli.commands_user_data import read_user_data, warn_about_user_data
 from kurukuru.cli.support import (
     DEFAULT_WAIT_TIMEOUT,
@@ -137,8 +138,15 @@ def launch(
             help="A cloud-config file to run on first boot, or - for standard input.",
         ),
     ] = None,
+    app: Annotated[
+        str | None,
+        typer.Option("--app", help="A ready-made app to set up, from 'apps'."),
+    ] = None,
     wait: Annotated[
-        bool, typer.Option("--wait", help="Poll until the instance is Running or Error.")
+        bool,
+        typer.Option(
+            "--wait", help="Poll until the instance, and its --app, is ready or failed."
+        ),
     ] = False,
     timeout: Annotated[
         int, typer.Option("--timeout", help="Seconds to wait with --wait.")
@@ -170,6 +178,8 @@ def launch(
         project_id=scoped_project_id(ctx, client),
     )
 
+    if app is not None:
+        payload["app"] = app
     if user_data is not None:
         payload["user_data"] = read_user_data(user_data)
         warn_about_user_data(out, client, str(payload["user_data"]))
@@ -188,6 +198,7 @@ def launch(
             out.note(f"Provisioning in the background. Follow it with '{CLI_NAME} show {name}'.")
         return
 
+    began = time.monotonic()
     instance = wait_for_instance(
         client,
         out,
@@ -196,11 +207,16 @@ def launch(
         timeout=timeout,
         label=f"Launching {name}",
     )
+    if app is not None:
+        instance = wait_for_app(
+            client, out, instance, timeout=timeout - (time.monotonic() - began)
+        )
 
     if json_out:
         out.emit(instance)
     else:
         _print_launch_summary(out, instance)
+        print_app(out, client, instance)
 
 
 def _warn_if_unaccelerated(
@@ -503,6 +519,8 @@ def show(
         out.human(f"\n[yellow]console caveat:[/] {escape(instance['console_caveat'])}")
     if instance.get("error_message"):
         out.human(f"\n[red]error:[/] {escape(instance['error_message'])}")
+    if instance["status"] != "Terminated":
+        print_app(out, client, instance)
 
 
 # --------------------------------------------------------------------------- #

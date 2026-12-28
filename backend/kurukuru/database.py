@@ -164,6 +164,8 @@ _ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
         # that forgot to set one, which is how a stored fact quietly becomes a
         # derived one again.
         ("ssh_user", "VARCHAR"),
+        ("app", "VARCHAR"),  # 0.3.0
+        ("app_state", "VARCHAR"),
     ],
     # Phase 20: who made the request. Null on every earlier row and on whatever
     # no request asked for; history is not back-dated with a guess.

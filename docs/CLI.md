@@ -116,6 +116,7 @@ kurukuru launch big --preset large --disk 40G           # a preset, with one thi
 kurukuru launch alpine --iso alpine-virt-3.21.7-x86_64.iso --disk 8G
 kurukuru launch mine --image "My Ubuntu image" --wait
 kurukuru launch web-01 --user-data setup.yaml           # a cloud-config for the first boot
+kurukuru launch db --app postgresql --wait              # a ready-made app
 ```
 
 | Option | Meaning |
@@ -129,8 +130,9 @@ kurukuru launch web-01 --user-data setup.yaml           # a cloud-config for the
 | `--image NAME_OR_ID` | An image from `kurukuru images ls`, by name or id |
 | `--accel auto\|whpx\|tcg` | Accelerator. `auto` lets the driver choose |
 | `--user-data FILE` | A cloud-config to run on first boot, or `-` for standard input. Mistakes found in it are printed as warnings; one that cannot be read is refused |
+| `--app ID` | A ready-made app to set up, from `kurukuru apps`. Brings its own size unless you give one |
 | `--display std\|virtio` | `virtio` is what makes a text-mode guest render on the console |
-| `--wait`, `--timeout N` | Poll until Running or Error (default 600s) |
+| `--wait`, `--timeout N` | Poll until Running or Error (default 600s). With `--app`, until the app is ready or failed |
 | `--json` | Emit the instance record |
 
 Without `--wait` the command prints the id and exits as soon as the request is
@@ -148,6 +150,23 @@ error: Requested 921600 MB but only 10708 MB allocatable (2048 MB host reserve,
 $ echo $?
 6
 ```
+
+#### `kurukuru apps`
+
+List the ready-made apps: a machine that arrives with something set up in it.
+
+```bash
+kurukuru launch db --app postgresql --wait
+kurukuru show db            # how to connect, once it is ready
+```
+
+`docker` is Docker Engine and Compose. `postgresql` is a database called `app`,
+owned by a user called `app`, that programs on this computer can connect to on
+the port `show` gives. Its password is in the machine, in `postgresql-password`.
+
+The app is installed after the instance is Running, so without `--wait` it is not
+ready yet. If it fails, the machine still runs, and `show` says where the log is
+and how to try again.
 
 #### `kurukuru check-user-data FILE`
 

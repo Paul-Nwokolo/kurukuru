@@ -58,10 +58,12 @@ const ICONS: Record<EventKind, typeof Server> = {
   // your VM without being asked". A heuristic workaround for an upstream
   // QEMU/WHPX defect; see docs/WINDOWS.md.
   auto_restarted: AlertTriangle,
+  app_ready: CheckCircle2,
+  app_failed: XCircle,
 }
 
 /** The only kinds that earn a colour: the ones that are a failure. */
-const FAILURES = new Set<EventKind>(['provisioning_failed', 'errored'])
+const FAILURES = new Set<EventKind>(['provisioning_failed', 'errored', 'app_failed'])
 
 export function eventStyle(kind: EventKind): { Icon: typeof Server; tone: string } {
   return {

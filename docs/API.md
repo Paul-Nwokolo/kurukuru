@@ -232,6 +232,7 @@ record immediately; poll `GET /instances/{id}` for progress.
 | `accel` | string | `auto` | `auto`/`whpx`/`tcg`. `auto` resolves to hardware acceleration |
 | `display` | string | `std` | `std` (works everywhere) or `virtio` (needed for a console on text-mode guests) |
 | `keypair_ids` | list | orchestrator key | Keys to install. Omitted = the orchestrator key alone (the pre-key-pair behaviour). An explicit `[]` means none, producing a console-only instance |
+| `app` | string | `null` | A ready-made app, an `id` from `GET /apps`. With no preset, sizes come from the app. Built-in image only |
 | `user_data` | string | `null` | Raw cloud-config, **merged** with the generated one rather than replacing it. Refused for ISO instances |
 
 **Response**: an instance record (see `GET /instances/{id}`).
@@ -247,6 +248,7 @@ record immediately; poll `GET /instances/{id}` for progress.
 | 422 | Disk smaller than the backing image's virtual size — growing is fine, shrinking is not |
 | 422 | Unknown preset, unknown image, or an ISO that is missing or outside the ISO directory |
 | 422 | `engine: "multipass"` — retired, with an explanation |
+| 422 | An unknown `app`, one on another image, or a size below what it needs |
 | 422 | An unknown `keypair_ids` entry |
 | 422 | `user_data` that is not valid YAML (the detail carries the parser's line and column), is not a mapping, or was sent for an ISO instance |
 | 503 | The hypervisor is unavailable |
@@ -265,6 +267,24 @@ replacing `users:` (the natural reading of "the user wins") would drop the
 account the SSH keys were installed on, and the instance would come up with no
 way in. The stored `user_data` on the instance is what was *supplied*, not the
 merged result.
+
+### `GET /apps` → 200
+
+The ready-made apps: `id`, `name`, `summary`, and `cpus`, `memory_mb` and `disk_gb`,
+which are what a launch gets if it gives no size. Less memory or disk is refused.
+
+### `GET /instances/{id}/app` → 200
+
+```json
+{
+  "id": "postgresql", "name": "PostgreSQL", "state": "ready",
+  "steps": [{"label": "Host and port", "text": "127.0.0.1:5432"}]
+}
+```
+
+`state` is `installing`, `ready` or `failed`, and is also `app_state` on the instance
+record. It is what the guest reported, up to 30 s late. 404 for an instance
+launched without an app. The event stream has `app_ready` and `app_failed`.
 
 ### `POST /user-data/check` → 200
 
