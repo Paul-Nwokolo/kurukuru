@@ -20,33 +20,13 @@ from kurukuru.cli.errors import CliError, ExitCode
 from kurukuru.cli.formats import relative_age
 from kurukuru.cli.naming import CLI_NAME
 from kurukuru.cli.output import Output
-from kurukuru.cli.support import client_of, config_of
+from kurukuru.cli.support import client_of, config_of, resolve_project
 
 projects_app = typer.Typer(
     help="Group instances, images and key pairs. Organisational only — not an "
     "isolation boundary.",
     no_args_is_help=True,
 )
-
-
-def resolve_project(client: ApiClient, reference: str) -> dict:
-    """Find one project by id or by name.
-
-    Ids win over names, matching how instances resolve, so a name that happens
-    to look like an id cannot shadow the real one.
-    """
-    projects = client.projects()
-    for project in projects:
-        if project["id"] == reference:
-            return project
-    for project in projects:
-        if project["name"] == reference:
-            return project
-    raise CliError(
-        f"No project named '{reference}'.",
-        ExitCode.NOT_FOUND,
-        hint=f"Run '{CLI_NAME} projects ls' to see them.",
-    )
 
 
 def scoped_project_id(ctx: typer.Context, client: ApiClient) -> str | None:

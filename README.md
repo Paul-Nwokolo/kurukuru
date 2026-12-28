@@ -323,6 +323,17 @@ else (progress goes to stderr), exit codes distinguish *not found* from
 
 Full reference: [docs/CLI.md](docs/CLI.md).
 
+### With Claude Code
+
+A [plugin](plugins/kurukuru/README.md) lets Claude create a VM, work inside it and
+remove it: "try this install script in a VM first". It needs a version newer than
+0.2.0.
+
+```
+claude plugin marketplace add Paul-Nwokolo/kurukuru
+claude plugin install kurukuru@kurukuru
+```
+
 ## Running from source
 
 For working *on* Kurukuru. To *use* it, install the release build above —

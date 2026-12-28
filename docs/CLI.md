@@ -238,6 +238,17 @@ Without it, a driver failure is reported and the row is marked `Error` — the
 right default, since a record claiming Terminated while the VM still runs is a
 lie. Use `--force` when the hypervisor is wedged and the row has to go anyway.
 
+#### `kurukuru cp SOURCE DESTINATION`
+
+```bash
+kurukuru cp notes.txt web-01:notes.txt       # in; relative paths are in the home folder
+kurukuru cp -r ./app web-01:/srv/            # a folder
+kurukuru cp web-01:/var/log/syslog .         # out
+```
+
+Copies over SSH with `scp`, using the same key, port and login as `kurukuru ssh`.
+Copying between two instances goes through this machine, in two steps.
+
 #### `kurukuru ssh NAME_OR_ID [-- ARGS...]`
 
 ```bash
@@ -324,8 +335,12 @@ Unscoped means every project — what `ls` did before projects existed. A scopin
 flag that defaulted to narrow would hide instances from a script that never
 asked to be scoped.
 
+A command that names an instance finds only the ones in that project, by name or
+by id: `kurukuru --project scratch rm web` cannot remove a `web` filed elsewhere.
+Volumes, networks and images are not narrowed this way, except in `images ls`.
+
 **Projects group; they do not isolate.** No permission depends on a project, so
-`--project` filters what you see and nothing else. Instance names are unique
+`--project` guards against mistakes and nothing else. Instance names are unique
 across all projects, and the 409 says which project holds the name:
 
 ```

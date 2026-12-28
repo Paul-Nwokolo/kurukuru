@@ -4626,6 +4626,31 @@ again every few seconds. The events table already had one writer.
 full, still delays a clean stop. That takes hundreds of unread events, and a
 second Ctrl-C ends it.
 
+## 92. The Claude plugin is instructions over the CLI, confined to one project
+
+**Context.** Claude Code can run commands, and `kurukuru` already does everything
+a disposable machine needs. The danger is Claude removing the wrong machine.
+
+**Decision.** `plugins/kurukuru` is one skill that teaches Claude to use the CLI,
+always as `kurukuru --project claude …`. The repository doubles as the plugin's
+marketplace (`.claude-plugin/marketplace.json`).
+
+- **No MCP server.** It would be a second interface to keep in step with the
+  first, and Anthropic's directory does not take a local one from a publisher it
+  has not verified.
+- **`--project` now confines every command that names an instance.** It narrowed
+  `ls` and `launch` only, so `--project claude rm web` removed anybody's `web`. An
+  id is refused as well as a name.
+- **`ls`, `show`, `start`, `stop`, `rm` and `snapshot` run without asking, and only
+  in that exact form.** `launch` takes the user's memory and disk. `cp` can carry
+  files to a machine with internet access. `ssh` passes options through, and
+  `-o ProxyCommand=…` runs a program on the host. Those three ask.
+- **`kurukuru cp`**, because a pipe through Windows PowerShell damages binary
+  files, and because its presence tells the skill that `--project` is safe.
+
+**Not a security boundary.** A command without `--project` still reaches
+everything, and a machine can reach programs listening on the host.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on
