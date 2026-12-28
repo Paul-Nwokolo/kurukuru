@@ -4557,6 +4557,45 @@ would have been killed at 5.
 
 **Not measured:** a Windows guest, or one that never shuts down.
 
+## 90. User-data is checked with cloud-init's own rules, and only warned about
+
+**Context.** A mistake in a cloud-config was found by launching, waiting, signing
+in and reading a log. The roadmap held this back on one question: which schema to
+check against, when the guest may run any version, and a checker that wrongly
+says "fine" is worse than none.
+
+**Decision.** `POST /user-data/check` checks against the schema cloud-init itself
+publishes, kept in `cloud_config_rules.json` with the descriptions removed.
+
+- **Warnings, not refusals.** The guest's cloud-init may be older or newer and
+  has the last word, so only what cannot be read as a cloud-config blocks a
+  launch.
+- **Never "valid".** The best answer is "No problems found".
+- **A small checker of our own** (`user_data_check.py`), not the `jsonschema`
+  package. That brings a compiled dependency, and its messages are hard to act
+  on where a setting can take several forms. The rules use only 19 keywords.
+- **One checker.** The dashboard used to parse the YAML itself with `js-yaml`,
+  a second reader that could disagree with the backend. It now asks the backend,
+  and the package is gone.
+- **Beyond the schema:** a setting given twice, which YAML drops silently; a
+  `users` that is not a list, which replaces our login (#16); and a Jinja
+  header, which our merge makes ineffective.
+- **Messages name keys and never values**, which can be passwords.
+- **Work is bounded by steps**, because YAML aliases let a few kilobytes stand
+  for millions of items.
+
+**Measured.** `tools/compare_cloud_config_check.py` gave about 28,000 documents,
+nearly half with a mistake, to this and to cloud-init 26.2's own checker in WSL.
+They agreed every time on whether there was a mistake and in which top-level
+setting. 94 of the 99 settings were used. On real VMs (WHPX, cloud-init 26.1),
+once each: a document with three schema mistakes got the same three from the
+guest's `cloud-init schema --system`, the first of its two `runcmd` lists never
+ran, and a clean document was applied in full.
+
+**Not covered:** whether a package exists or a command works; deprecated
+settings, which are not reported; and URL and hostname formats, which cloud-init
+did not check on that Ubuntu either.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on

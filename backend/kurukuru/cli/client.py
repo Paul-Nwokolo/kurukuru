@@ -338,6 +338,9 @@ class ApiClient:
     def create_instance(self, payload: dict) -> dict:
         return self.request("POST", "/instances", json=payload)
 
+    def check_user_data(self, text: str) -> dict:
+        return self.request("POST", "/user-data/check", json={"user_data": text})
+
     def start_instance(self, instance_id: str) -> dict:
         return self.request(
             "POST", f"/instances/{instance_id}/start", timeout=BLOCKING_TIMEOUT

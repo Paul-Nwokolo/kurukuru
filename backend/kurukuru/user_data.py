@@ -27,6 +27,34 @@ import yaml
 class UserDataError(ValueError):
     """The supplied user-data is not usable cloud-config."""
 
+    def __init__(
+        self, message: str, *, line: int | None = None, summary: str | None = None
+    ) -> None:
+        super().__init__(message)
+        self.line = line
+        #: The message without the parser's excerpt, for somewhere that shows
+        #: the line itself.
+        self.summary = summary or message
+
+
+_SCRIPT = (
+    "This is a shell script, and user-data here is a cloud-config. Put the "
+    "commands in a list under 'runcmd:'."
+)
+
+
+def _is_script(text: str) -> bool:
+    return text.lstrip("\ufeff \t\r\n").startswith("#!")
+
+
+def _yaml_summary(exc: yaml.YAMLError) -> str:
+    problem = getattr(exc, "problem", None)
+    if not problem:
+        return f"Not valid YAML: {exc}"
+    if "'\\t'" in problem:
+        return "Not valid YAML: this line has a tab. Indent with spaces."
+    return f"Not valid YAML: {problem}."
+
 
 def parse_user_data(text: str) -> dict[str, Any]:
     """Parse and sanity-check a user's cloud-config document.
@@ -36,18 +64,37 @@ def parse_user_data(text: str) -> dict[str, Any]:
     description of the problem, including the line and column, because "invalid
     YAML" on a fifty-line document is not something anyone can act on.
     """
-    stripped = (text or "").strip()
-    if not stripped:
+    if not (text or "").strip():
         raise UserDataError("The user-data is empty.")
 
+    # The text as given, not stripped: stripping moved the line numbers, and
+    # took the indent off the first line of a document that was all indented.
     try:
-        parsed = yaml.safe_load(stripped)
+        parsed = yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise UserDataError(f"user-data is not valid YAML: {exc}") from exc
+        if _is_script(text):
+            raise UserDataError(_SCRIPT, line=1) from exc
+        mark = getattr(exc, "problem_mark", None)
+        raise UserDataError(
+            f"user-data is not valid YAML: {exc}",
+            line=mark.line + 1 if mark else None,
+            summary=_yaml_summary(exc),
+        ) from exc
+    except RecursionError as exc:
+        raise UserDataError("user-data is nested too deeply to read.") from exc
+    except ValueError as exc:
+        # PyYAML lets Python's own errors through for a value that looks like a
+        # date or a number and is not one, such as 2026-13-45.
+        raise UserDataError(
+            f"user-data has a date or number that cannot be read: {exc}. "
+            "Put quotes around it if it is meant as text."
+        ) from exc
 
     if parsed is None:
         raise UserDataError("The user-data parsed to nothing.")
     if not isinstance(parsed, dict):
+        if _is_script(text):
+            raise UserDataError(_SCRIPT, line=1)
         raise UserDataError(
             "cloud-config must be a mapping of keys at the top level, not a "
             f"{type(parsed).__name__}. A '#cloud-config' document looks like "

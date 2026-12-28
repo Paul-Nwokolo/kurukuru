@@ -82,6 +82,8 @@ def check_wheel(wheel: Path, version: str) -> list[str]:
         problems.append("the dashboard's index.html is not in the wheel")
     if not any(n.startswith("kurukuru/_dashboard/assets/") and n.endswith(".js") for n in names):
         problems.append("no hashed dashboard assets in the wheel")
+    if "kurukuru/cloud_config_rules.json" not in names:
+        problems.append("no cloud_config_rules.json: checking user-data would fail")
     for n in names:
         if "/tests/" in n or n.startswith("tests/") or "__pycache__" in n or n.endswith(".pyc"):
             problems.append(f"should not ship: {n}")

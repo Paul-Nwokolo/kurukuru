@@ -201,7 +201,8 @@ is in [docs/PORTABILITY.md](docs/PORTABILITY.md).
 - **SSH key pairs** — import your own or generate one, and choose which go on an
   instance. The orchestrator's key remains the default.
 - **Custom user-data** — supply your own cloud-config; it is merged with the
-  generated one rather than replacing it, so you keep your login.
+  generated one rather than replacing it, so you keep your login. Misspelled
+  settings and similar mistakes are pointed out before you launch.
 - **Snapshots** — capture a stopped instance's disk and restore it later.
 - **Port forwards** — expose any guest port on a host port, added and removed
   live on a running instance.

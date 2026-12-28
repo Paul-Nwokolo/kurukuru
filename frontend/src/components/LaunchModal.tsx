@@ -1,8 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-// Named import: js-yaml's ESM build has no default export, though its types
-// declare one for CommonJS interop — so `import yaml from` typechecks and then
-// fails at runtime with a blank page.
-import { load as parseYaml } from 'js-yaml'
 import { ChevronDown, Disc, HardDrive, Monitor, Rocket, Terminal } from 'lucide-react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
@@ -24,6 +20,7 @@ import {
   useKeyPairs,
   useLaunchInstance,
   useSettingValue,
+  useUserDataCheck,
 } from '../hooks/queries'
 import { useSelectedProject } from '../lib/project'
 import { formatBytes, formatMemory } from '../lib/format'
@@ -158,6 +155,9 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
   // — the same key every instance got before this selector existed.
   const [selectedKeys, setSelectedKeys] = useState<string[] | null>(null)
   const [userData, setUserData] = useState('')
+  // Never sent for an ISO or Windows: neither has a cloud-init to read it.
+  const userDataUsed = mode !== 'iso' && guestOs !== 'windows' && userData.trim() !== ''
+  const userDataCheck = useUserDataCheck(userDataUsed ? userData : '')
   // null means "follow the header"; a string is a deliberate override.
   const [projectOverride, setProjectOverride] = useState<string | null>(null)
   const projectId = projectOverride ?? scoped
@@ -235,23 +235,10 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
 
   if (!open) return null
 
-  // Client-side only so the user sees a mistake before submitting; the backend
-  // re-parses and is the authority (its 422 carries the line and column).
-  const yamlError = ((): string | null => {
-    if (!userData.trim()) return null
-    try {
-      const parsed = parseYaml(userData)
-      if (parsed === null || parsed === undefined) return 'This parses to nothing.'
-      if (typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return 'cloud-config must be a mapping of keys, e.g. "packages:".'
-      }
-      return null
-    } catch (err) {
-      // js-yaml's message is multi-line with a snippet; the first line is the
-      // human-readable half.
-      return err instanceof Error ? err.message.split('\n')[0] : 'Invalid YAML'
-    }
-  })()
+  // Only what the launch itself would refuse stops the button. The rest is
+  // shown and left to the person: the VM's own cloud-init has the last word.
+  const userDataProblems = userDataUsed ? (userDataCheck.result?.problems ?? []) : []
+  const userDataBlocked = userDataProblems.some((p) => p.blocks_launch)
 
   const nameValid = NAME_PATTERN.test(name)
   const showNameError = touched && name.length > 0 && !nameValid
@@ -260,7 +247,7 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
   // built-in Ubuntu image, which is precisely what the old "quick launch"
   // did. Only an ISO launch genuinely requires a choice.
   const modeReady = mode === 'iso' ? !!iso : true
-  const canSubmit = nameValid && modeReady && !sizeError && !yamlError && !launch.isPending
+  const canSubmit = nameValid && modeReady && !sizeError && !userDataBlocked && !launch.isPending
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -291,9 +278,7 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
         ...(selectedKeys === null || guestOs === 'windows'
           ? {}
           : { keypair_ids: selectedKeys }),
-        ...(mode !== 'iso' && guestOs !== 'windows' && userData.trim()
-          ? { user_data: userData }
-          : {}),
+        ...(userDataUsed ? { user_data: userData } : {}),
         // Omitted for "All projects", which the backend reads as the default
         // project — the same place every instance went before projects existed.
         ...(projectId ? { project_id: projectId } : {}),
@@ -811,11 +796,17 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
                 <div>
                   <div className="mb-1.5 flex items-baseline justify-between">
                     <span className="text-xs font-medium text-text-muted">user-data</span>
-                    {userData.trim() && (
-                      <span
-                        className={`text-xs ${yamlError ? 'text-danger' : 'text-accent-text'}`}
-                      >
-                        {yamlError ? 'invalid YAML' : 'valid YAML'}
+                    {userDataUsed && (
+                      <span className="text-xs text-text-subtle" role="status">
+                        {userDataCheck.checking
+                          ? 'Checking…'
+                          : userDataCheck.failed
+                            ? 'Could not check this'
+                            : userDataProblems.length === 0
+                              ? 'No problems found'
+                              : userDataProblems.length === 1
+                                ? '1 problem'
+                                : `${userDataProblems.length} problems`}
                       </span>
                     )}
                   </div>
@@ -827,8 +818,29 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
                     placeholder={'packages:\n  - git\nruncmd:\n  - [systemctl, enable, nginx]'}
                     className="w-full resize-y rounded-md border border-border-strong bg-surface px-3 py-2 data text-xs text-text placeholder:text-text-subtle focus:border-accent focus:outline-none"
                   />
-                  {yamlError ? (
-                    <p className="mt-1.5 data text-xs text-danger">{yamlError}</p>
+                  {userDataProblems.length > 0 ? (
+                    <Alert tone={userDataBlocked ? 'danger' : 'transitional'} className="mt-1.5">
+                      <ul className="max-h-40 space-y-1.5 overflow-y-auto text-xs">
+                        {userDataProblems.map((p, i) => (
+                          <li key={i} className="break-words">
+                            {(p.line !== null || p.path) && (
+                              <span className="data">
+                                {[p.line !== null ? `line ${p.line}` : '', p.path]
+                                  .filter(Boolean)
+                                  .join(', ')}
+                                :{' '}
+                              </span>
+                            )}
+                            {p.message}
+                          </li>
+                        ))}
+                      </ul>
+                      {!userDataBlocked && (
+                        <p className="mt-2 text-xs">
+                          You can still launch. The VM may skip the parts listed here.
+                        </p>
+                      )}
+                    </Alert>
                   ) : (
                     <p className="mt-1.5 text-xs text-text-subtle">
                       Merged with the generated config rather than replacing it — the

@@ -115,6 +115,7 @@ kurukuru launch big --cpus 4 --memory 8G --disk 40G     # explicit sizing
 kurukuru launch big --preset large --disk 40G           # a preset, with one thing changed
 kurukuru launch alpine --iso alpine-virt-3.21.7-x86_64.iso --disk 8G
 kurukuru launch mine --image "My Ubuntu image" --wait
+kurukuru launch web-01 --user-data setup.yaml           # a cloud-config for the first boot
 ```
 
 | Option | Meaning |
@@ -127,6 +128,7 @@ kurukuru launch mine --image "My Ubuntu image" --wait
 | `--iso NAME` | Boot media, from `kurukuru isos ls`. No SSH key is injected — the console is the way in |
 | `--image NAME_OR_ID` | An image from `kurukuru images ls`, by name or id |
 | `--accel auto\|whpx\|tcg` | Accelerator. `auto` lets the driver choose |
+| `--user-data FILE` | A cloud-config to run on first boot, or `-` for standard input. Mistakes found in it are printed as warnings; one that cannot be read is refused |
 | `--display std\|virtio` | `virtio` is what makes a text-mode guest render on the console |
 | `--wait`, `--timeout N` | Poll until Running or Error (default 600s) |
 | `--json` | Emit the instance record |
@@ -146,6 +148,23 @@ error: Requested 921600 MB but only 10708 MB allocatable (2048 MB host reserve,
 $ echo $?
 6
 ```
+
+#### `kurukuru check-user-data FILE`
+
+Look for mistakes in a cloud-config without launching anything. `-` reads
+standard input.
+
+```
+$ kurukuru check-user-data setup.yaml
+line 2: 'pakages' is not a cloud-init setting. Did you mean 'packages'?
+line 12, timezone: Should be text. Put quotes around it.
+$ echo $?
+6
+```
+
+It exits 0 if it finds nothing and 6 if it finds anything, so it can guard a
+script. Finding nothing does not mean the setup will work: a package may not
+exist, or a command may fail.
 
 #### `kurukuru ls`
 
@@ -574,7 +593,7 @@ space.
 | 3 | API unreachable | The backend is not running, or `--api-url` points somewhere else |
 | 4 | Not found | No instance or image by that name or id (API 404) |
 | 5 | Conflict | Wrong state for the operation — stopping a stopped VM (API 409) |
-| 6 | Invalid | Validation failure or a capacity refusal (API 422) |
+| 6 | Invalid | Validation failure or a capacity refusal (API 422), or mistakes found by `check-user-data` |
 | 7 | Timed out | `--wait` gave up. Nothing was cancelled; the instance may still be starting |
 
 7 is deliberately distinct from 1: "still provisioning" and "broken" call for

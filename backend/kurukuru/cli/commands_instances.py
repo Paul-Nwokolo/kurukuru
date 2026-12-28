@@ -35,6 +35,7 @@ from kurukuru.cli.formats import (
 from kurukuru.cli.naming import CLI_NAME
 from kurukuru.cli.output import Output
 from kurukuru.cli.commands_projects import scoped_project_id
+from kurukuru.cli.commands_user_data import read_user_data, warn_about_user_data
 from kurukuru.cli.support import (
     DEFAULT_WAIT_TIMEOUT,
     client_of,
@@ -127,6 +128,13 @@ def launch(
         str | None,
         typer.Option("--display", help="std or virtio (virtio renders text-mode guests)."),
     ] = None,
+    user_data: Annotated[
+        str | None,
+        typer.Option(
+            "--user-data",
+            help="A cloud-config file to run on first boot, or - for standard input.",
+        ),
+    ] = None,
     wait: Annotated[
         bool, typer.Option("--wait", help="Poll until the instance is Running or Error.")
     ] = False,
@@ -159,6 +167,10 @@ def launch(
         display=display,
         project_id=scoped_project_id(ctx, client),
     )
+
+    if user_data is not None:
+        payload["user_data"] = read_user_data(user_data)
+        warn_about_user_data(out, client, str(payload["user_data"]))
 
     instance = client.create_instance(payload)
 

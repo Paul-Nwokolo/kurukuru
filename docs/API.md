@@ -266,6 +266,27 @@ account the SSH keys were installed on, and the instance would come up with no
 way in. The stored `user_data` on the instance is what was *supplied*, not the
 merged result.
 
+### `POST /user-data/check` → 200
+
+Look for mistakes in a cloud-config without launching anything. Body:
+`{"user_data": "..."}`.
+
+```json
+{
+  "problems": [
+    {"message": "Should be text. Put quotes around it.", "line": 12,
+     "path": "timezone", "blocks_launch": false}
+  ],
+  "cloud_init_version": "26.2"
+}
+```
+
+`line` is null when a problem has no one place. `blocks_launch` is true when
+`POST /instances` would refuse the document. `cloud_init_version` is where the
+rules came from; a guest may run another. An empty `problems` means nothing was
+found, not that the document works. Messages never contain the document's values.
+Refused for a viewer, like every other `POST`.
+
 ### `GET /instances` → 200
 
 Query: `include_terminated` (bool, default `false`).
