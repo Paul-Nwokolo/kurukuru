@@ -362,6 +362,9 @@ class QemuEngine(ComputeEngine):
         #: Serialises the six-second accelerator probe. Without it, concurrent
         #: callers each ran their own — see :meth:`accel`.
         self._accel_lock = threading.Lock()
+        #: Held from looking for free ports until they are written down, and
+        #: around every other write to the files that search reads.
+        self._runtime_lock = threading.RLock()
         #: ``(answer, monotonic time it was taken)``, or None before the first
         #: probe. See :meth:`is_available` for why this expires.
         self._available: tuple[bool, float] | None = None
@@ -414,7 +417,8 @@ class QemuEngine(ComputeEngine):
         path = self._dir(name) / _RUNTIME_FILE
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            path.write_text(json.dumps(asdict(runtime), indent=2), encoding="utf-8")
+            with self._runtime_lock:
+                path.write_text(json.dumps(asdict(runtime), indent=2), encoding="utf-8")
         except OSError as exc:
             raise ComputeEngineError(f"Could not persist runtime state for '{name}': {exc}") from exc
 
@@ -1153,7 +1157,6 @@ class QemuEngine(ComputeEngine):
         except PortAllocationError as exc:
             self._remove_dir(name)
             raise ComputeEngineError(f"Port allocation failed for '{name}': {exc}") from exc
-        self._write_runtime(name, runtime)
 
         # 4. Boot and wait for the readiness signal appropriate to this guest.
         self._spawn(name, runtime)
@@ -1337,7 +1340,6 @@ class QemuEngine(ComputeEngine):
         )
         if seed_cloud_init:
             self._write_seed(name, cloud_init_path)
-        self._write_runtime(name, runtime)
         self._spawn(name, runtime)
         if not runtime.ssh_enabled:
             # Console-only guest: there is no readiness signal to wait for, and
@@ -1796,25 +1798,34 @@ class QemuEngine(ComputeEngine):
         display: str = "std",
         guest_os: str = "linux",
     ) -> InstanceRuntime:
+        """Pick this instance's ports and write them down, as one step.
+
+        Another launch reads what is taken from those files, so a pick that is
+        not written yet is one it can make too.
+        """
         s = self._settings
-        reserved = self._reserved_ports(exclude=name)
-        ssh_port = allocate_port(s.qemu_ssh_port_min, s.qemu_ssh_port_max, reserved=reserved)
-        reserved.add(ssh_port)
-        qmp_port = allocate_port(s.qemu_qmp_port_min, s.qemu_qmp_port_max, reserved=reserved)
-        reserved.add(qmp_port)
-        vnc_port = allocate_port(s.qemu_vnc_port_min, s.qemu_vnc_port_max, reserved=reserved)
-        return InstanceRuntime(
-            ssh_port=ssh_port,
-            qmp_port=qmp_port,
-            vnc_port=vnc_port,
-            cpus=cpus,
-            memory=memory,
-            accel=accel or self.accel(),
-            iso_path=iso_path,
-            ssh_enabled=ssh_enabled,
-            display=guest_profile(guest_os).display_or_default(display),
-            guest_os=guest_os,
-        )
+        accel = accel or self.accel()  # May probe for seconds; not under the lock.
+        with self._runtime_lock:
+            reserved = self._reserved_ports(exclude=name)
+            ssh_port = allocate_port(s.qemu_ssh_port_min, s.qemu_ssh_port_max, reserved=reserved)
+            reserved.add(ssh_port)
+            qmp_port = allocate_port(s.qemu_qmp_port_min, s.qemu_qmp_port_max, reserved=reserved)
+            reserved.add(qmp_port)
+            vnc_port = allocate_port(s.qemu_vnc_port_min, s.qemu_vnc_port_max, reserved=reserved)
+            runtime = InstanceRuntime(
+                ssh_port=ssh_port,
+                qmp_port=qmp_port,
+                vnc_port=vnc_port,
+                cpus=cpus,
+                memory=memory,
+                accel=accel,
+                iso_path=iso_path,
+                ssh_enabled=ssh_enabled,
+                display=guest_profile(guest_os).display_or_default(display),
+                guest_os=guest_os,
+            )
+            self._write_runtime(name, runtime)
+        return runtime
 
     def _require_runtime(self, name: str) -> InstanceRuntime:
         runtime = self._read_runtime(name)

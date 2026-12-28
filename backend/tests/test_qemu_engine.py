@@ -1470,3 +1470,25 @@ def test_a_stopped_instance_has_no_monitor_to_report_on(eng):
 
     assert info.status is InstanceStatus.STOPPED
     assert info.monitor_reachable is None
+
+
+def test_machines_launched_at_the_same_moment_get_different_ports(eng, monkeypatch):
+    """Two launches 20 ms apart were both given 2200, 4401 and 5901, and the
+    second QEMU died at boot. The wait stands in for the gap between looking
+    and writing down."""
+    from concurrent.futures import ThreadPoolExecutor
+    from time import sleep
+
+    from kurukuru.engines import qemu as module
+
+    real = module.allocate_port
+    monkeypatch.setattr(
+        module, "allocate_port", lambda *a, **k: (sleep(0.02), real(*a, **k))[1]
+    )
+    with ThreadPoolExecutor(4) as pool:
+        made = list(pool.map(
+            lambda n: eng._allocate_runtime(n, cpus=1, memory="1G"),
+            ["one", "two", "three", "four"],
+        ))
+    for port in ("ssh_port", "qmp_port", "vnc_port"):
+        assert len({getattr(r, port) for r in made}) == 4, port

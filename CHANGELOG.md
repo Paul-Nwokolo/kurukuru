@@ -41,6 +41,8 @@ Design decisions behind these changes are recorded in
 
 ### Fixed
 
+- **Machines launched at the same moment could be given the same ports**, and the
+  second one failed to boot.
 - **A date or number that cannot be read in user-data, such as `2026-13-45`, or
   very deep nesting, gave an internal server error.** Each is now refused with
   the reason.
