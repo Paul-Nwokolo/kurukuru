@@ -2995,6 +2995,8 @@ signing is necessary but not sufficient: Smart App Control consults the
 Intelligent Security Graph first, so a valid signature buys *reputation that
 accrues to a publisher across releases* rather than immediate trust.
 
+_Corrected by decision 94: signing the installer alone is not enough._
+
 **And that signing the installer lifts the block at all is an inference, not a
 measurement.** It rests on Microsoft's documented behaviour that a trusted
 installer's reputation passes to the files it writes, recorded as a
@@ -3202,7 +3204,8 @@ external references and sustained activity, and Kurukuru has three releases and
 essentially no audience. They invited a reapplication once the project has
 broader recognition.
 
-**Decision: reapply later, and buy nothing now.**
+**Decision: reapply later, and buy nothing now.** (Decision 94 adds the Microsoft
+Store as a route.)
 
 The paid alternatives were already priced in decision 62 and none of them
 changes because of this. Azure Artifact Signing remains closed to individuals
@@ -4688,6 +4691,53 @@ user's settings win and their commands run after it.
 **Measured** on Windows with WHPX, from launch to ready: Docker 99 s, PostgreSQL
 89 s, with the base image already downloaded, and 150 s with two machines
 installing while the test suite ran. Not run on Linux.
+
+## 94. Kurukuru runs as a Microsoft Store package; what Smart App Control makes of it is not known
+
+**Context.** Decision 62 inferred that signing the installer alone would satisfy
+Smart App Control, because a trusted installer's reputation passes to the files it
+writes. Decision 64 left a paid certificate as the only alternative to SignPath.
+Both needed checking before any money was spent.
+
+**The inference in decision 62 is wrong**, going by what is written about it. Smart
+App Control checks every code file as it loads, DLLs included, and
+[a signed installer that writes unsigned files is not enough](https://textslashplain.com/2026/04/28/smart-app-control/).
+So the 135 of 185 files counted there each need a signature. There is no exception a
+user can add for one program. Not measured here: this project still has no machine
+with it enforcing.
+
+**A certificate**, as priced in December 2026:
+
+| | Price | Limits |
+|---|---|---|
+| Certum, open source | €49 in the cloud, €69 with a card | Individuals with a public project; revoked if the software is distributed commercially; 5,000 signatures a month |
+| Certum, standard | From €209 in the cloud, €169 with a card | None that matter here |
+| Other OV certificates | $150 to $300 a year | |
+| Azure Artifact Signing | About $10 a month | Individuals in the USA and Canada only |
+| Microsoft Store, as MSIX | Free | Microsoft signs the package. An EXE or MSI listed there must still be signed by us |
+
+**The Store package was tried**, on Windows 11 with WHPX: the 0.2.0 build packed as
+an unsigned MSIX with full trust, and installed by an administrator. One run, every
+step passed: server, sign-in, `doctor`, dashboard, a launch in 27 s with the QEMU
+inside the package, SSH, the VM outliving the server and reachable after its restart,
+stop, start and terminate. The same check on an unpackaged copy gave the same
+results.
+
+**Decision.** Buy nothing yet. The Store is the first route to try, and a standard
+certificate the second.
+
+**Not known, and to be settled before the Store is offered to anyone:**
+
+- **Whether Smart App Control accepts unsigned files inside a package Microsoft
+  signed.** Only an unofficial
+  [forum answer](https://learn.microsoft.com/en-us/answers/a/12641816) says so. It
+  needs a package from the Store on a machine with it on.
+- **Starting at login.** The installer registers a scheduled task, and a package
+  cannot run the installer. It needs a startup entry of its own.
+- **Updates and removal** while VMs are running from the package's own QEMU.
+- **State under AppData.** Windows redirects a package's writes there. The default
+  `~/.kurukuru` is outside it, but the trial used its own directory and did not test
+  the default.
 
 ## Known limitations
 
