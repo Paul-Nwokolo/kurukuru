@@ -111,6 +111,11 @@ HARDWARE_ACCELS = frozenset(HOST_ACCELS.values())
 #: until it answers.
 _READY_PROBE_SECONDS = 5.0
 
+#: How long a guest gets to act on one ACPI power button press before a stop
+#: presses it again, for the guests that need it. Five seconds is what was
+#: measured: by then Windows had woken its display and was listening.
+_SECOND_PRESS_SECONDS = 5.0
+
 #: How long :meth:`QemuEngine.is_available` may reuse its answer.
 #:
 #: Five seconds, chosen against the two things it has to sit between. The
@@ -246,6 +251,11 @@ class GuestProfile:
     #: separately — the two are one fix, not two independent ones, so they
     #: are not exposed as settings a guest could pick apart.
     rtc: str | None
+    #: Whether a stop presses the power button a second time if the guest is
+    #: still up after :data:`_SECOND_PRESS_SECONDS`. Windows with its display
+    #: off, by default after 10 idle minutes, spends the first press on waking
+    #: it and does not shut down (DECISIONS #95).
+    second_power_press: bool
 
     @property
     def default_display(self) -> str:
@@ -271,6 +281,7 @@ GUEST_PROFILES: dict[str, GuestProfile] = {
         # Unchanged from what every existing Linux instance already boots on.
         machine="q35",
         rtc=None,
+        second_power_press=False,
     ),
     "windows": GuestProfile(
         disk_bus="ahci",
@@ -284,6 +295,7 @@ GUEST_PROFILES: dict[str, GuestProfile] = {
         # DECISIONS #54's copy-phase fix.
         machine="pc,hpet=off",
         rtc="base=localtime",
+        second_power_press=True,
     ),
 }
 
@@ -1442,12 +1454,22 @@ class QemuEngine(ComputeEngine):
         except QmpError as exc:
             logger.warning("QMP powerdown of '%s' failed (%s) — killing process", name, exc)
 
-        deadline = time.monotonic() + self._settings.qemu_shutdown_timeout_seconds
+        started = time.monotonic()
+        deadline = started + self._settings.qemu_shutdown_timeout_seconds
+        press_again = guest_profile(runtime.guest_os).second_power_press
         while time.monotonic() < deadline:
             if not pid_alive(runtime.pid):
                 logger.info("Instance '%s' powered down cleanly", name)
                 self._clear_pid(name, runtime)
                 return
+            if press_again and time.monotonic() - started >= _SECOND_PRESS_SECONDS:
+                press_again = False
+                try:
+                    system_powerdown(HOST_IP, runtime.qmp_port)
+                    logger.info("'%s' is still up; sent system_powerdown again", name)
+                except QmpError as exc:
+                    # Usually the guest powering off at this very moment.
+                    logger.info("Second powerdown of '%s' not delivered (%s)", name, exc)
             time.sleep(1.0)
 
         logger.warning(
