@@ -1206,6 +1206,26 @@ export interface CreateInstancePayload {
   user_data?: string | null
 }
 
+export interface UserDataProblem {
+  message: string
+  /** Counted from 1; null when the problem has no one place. */
+  line: number | null
+  /** Such as `write_files[0].permissions`; empty for the document itself. */
+  path: string
+  blocks_launch: boolean
+}
+
+export interface UserDataCheck {
+  problems: UserDataProblem[]
+  cloud_init_version: string
+}
+
+/** Looks for mistakes without launching anything. */
+export async function checkUserData(userData: string): Promise<UserDataCheck> {
+  const { data } = await http.post<UserDataCheck>('/user-data/check', { user_data: userData })
+  return data
+}
+
 export async function createInstance(payload: CreateInstancePayload): Promise<Instance> {
   const { data } = await http.post<Instance>('/instances', payload)
   return data

@@ -57,26 +57,11 @@ Suggestions from an external backend review. Logged with what they would be
 worth so the reasoning is not re-derived, and so a "no" does not read as
 "nobody thought about it".
 
-### Cloud-init dry-run and validation
+### ~~Cloud-init dry-run and validation~~ — done
 
-**The idea.** `POST /cloud-init/validate` — accept `user-data`, merge it with
-the system defaults, and validate the result before anything is provisioned.
-
-**Why it is worth doing.** The debugging loop for `user-data` is genuinely
-awful and it is the sharpest edge left in the launch flow: you launch, wait for
-a boot, SSH in, and read `/var/log/cloud-init-output.log` to discover a typo in
-`write_files`. Minutes per iteration for a mistake a schema check catches
-instantly. Of the three suggestions this is the one with the clearest value,
-because it removes a wait rather than adding a capability.
-
-**What makes it non-trivial.** Validating properly means the `cloud-init`
-schema, and `cloud-init` is a Linux package — it is not present on a Windows
-host and cannot be assumed on any host. So this is either a vendored copy of
-the schema that will drift from whatever the guest actually runs, or a
-best-effort YAML-and-shape check that risks passing something the guest then
-rejects. A validator that says "fine" and is wrong is worse than no validator,
-because it moves the same failure later while adding confidence. Worth doing
-once there is an answer to which schema is being validated against.
+`POST /user-data/check`, the launch form and `kurukuru check-user-data`. The
+question it waited for, which rules to check against, is answered in
+[DECISIONS #90](DECISIONS.md): cloud-init's own, as warnings.
 
 ### An event stream for CI
 
@@ -93,8 +78,7 @@ plumbing largely exists — `record_event()` is already the single writer. The
 open question is what happens to a subscriber that stops reading: a local tool
 with one user is exactly where an unbounded buffer goes unnoticed until it is a
 memory leak. Not hard, but not free either, and polling loopback every three
-seconds costs approximately nothing today, which is why this is behind
-cloud-init validation.
+seconds costs approximately nothing today.
 
 ### Linked clones
 

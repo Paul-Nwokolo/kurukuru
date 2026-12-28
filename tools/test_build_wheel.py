@@ -17,6 +17,7 @@ import build_wheel  # noqa: E402
 
 GOOD = [
     "kurukuru/__init__.py",
+    "kurukuru/cloud_config_rules.json",
     "kurukuru/_dashboard/index.html",
     "kurukuru/_dashboard/assets/index-abc123.js",
     "kurukuru-0.1.4.dist-info/entry_points.txt",
@@ -52,6 +53,12 @@ def test_a_wheel_without_the_dashboard_is_refused(tmp_path):
     problems = build_wheel.check_wheel(_wheel(tmp_path, names), "0.1.4")
     assert "the dashboard's index.html is not in the wheel" in problems
     assert "no hashed dashboard assets in the wheel" in problems
+
+
+def test_a_wheel_without_the_cloud_config_rules_is_refused(tmp_path):
+    names = [n for n in GOOD if not n.endswith("rules.json")]
+    (problem,) = build_wheel.check_wheel(_wheel(tmp_path, names), "0.1.4")
+    assert "cloud_config_rules.json" in problem
 
 
 def test_tests_and_caches_must_not_ship(tmp_path):

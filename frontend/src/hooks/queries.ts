@@ -13,8 +13,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useSelectedProject } from '../lib/project'
 import {
+  checkUserData,
   createInstance,
   createSnapshot,
   deleteImage,
@@ -412,6 +414,36 @@ function useInvalidateInstances() {
     // one panel where a stale cache reads as "it didn't happen".
     void qc.invalidateQueries({ queryKey: ['instance'] })
     void qc.invalidateQueries({ queryKey: queryKeys.events })
+  }
+}
+
+/**
+ * What looks wrong with a cloud-config, asked again once typing pauses.
+ *
+ * `checking` covers the pause as well as the request, so an answer about the
+ * previous text is never shown against the current one.
+ */
+export function useUserDataCheck(text: string) {
+  const [settled, setSettled] = useState(text)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), 400)
+    return () => clearTimeout(timer)
+  }, [text])
+  const wanted = text.trim() !== ''
+  const check = useQuery({
+    queryKey: ['user-data-check', settled],
+    queryFn: () => checkUserData(settled),
+    enabled: wanted && settled.trim() !== '',
+    // The text can hold passwords, so it is not kept once the form is done.
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const current = wanted && settled === text
+  return {
+    result: current ? check.data : undefined,
+    failed: current && check.isError,
+    checking: wanted && (!current || check.isFetching),
   }
 }
 

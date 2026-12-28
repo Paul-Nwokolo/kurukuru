@@ -13,6 +13,26 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Added
+
+- **Mistakes in a cloud-config are found before the VM is launched.** The launch
+  form lists them as you type, with line numbers, and `kurukuru check-user-data
+  FILE` does the same in a terminal: misspelled settings, wrong types, missing
+  fields, and a setting given twice, using cloud-init's own rules. Only
+  something that cannot be read at all stops a launch. Finding nothing is not a
+  promise that the setup works
+  ([DECISIONS #90](docs/DECISIONS.md)).
+- **`kurukuru launch --user-data FILE`**, so a cloud-config can be given from the
+  terminal. Until now that needed the dashboard or the API.
+
+### Fixed
+
+- **A date or number that cannot be read in user-data, such as `2026-13-45`, or
+  very deep nesting, gave an internal server error.** Each is now refused with
+  the reason.
+- **Line numbers in user-data errors were too low** when the document started
+  with blank lines, and one indented throughout was refused.
+
 ## [0.2.0] — 2026-12-24
 
 ### Security

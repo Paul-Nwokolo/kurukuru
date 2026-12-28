@@ -84,5 +84,10 @@ FastAPI, Starlette, uvicorn, SQLModel, SQLAlchemy, pydantic, Typer, Rich, httpx,
 PyYAML, pycdlib and argon2-cffi, all MIT-, BSD- or LGPL-licensed. Pinned in
 `backend/pyproject.toml` and `backend/requirements.txt`.
 
+`backend/kurukuru/cloud_config_rules.json` is the cloud-config schema of
+[cloud-init](https://github.com/canonical/cloud-init), copyright Canonical Ltd.,
+used under the Apache License 2.0. It is modified: everything that does not
+decide whether a document is valid, such as descriptions, is removed.
+
 `argon2-cffi` bundles the reference Argon2 implementation, which is dual
 licensed CC0 / Apache-2.0.

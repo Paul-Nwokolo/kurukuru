@@ -870,8 +870,8 @@ def ssh_key(request_settings: Settings = Depends(get_settings)) -> dict[str, str
 
 from kurukuru.routers import (  # noqa: E402
     auth as auth_routes,
-    events, images, instances, keypairs, networks, projects, snapshots, volume_snapshots,
-    volumes,
+    events, images, instances, keypairs, networks, projects, snapshots, user_data,
+    volume_snapshots, volumes,
 )
 
 # Everything the API serves is collected under one router and mounted once, so
@@ -890,6 +890,7 @@ api.include_router(events.router)
 api.include_router(volumes.router)
 api.include_router(volume_snapshots.router)
 api.include_router(networks.router)
+api.include_router(user_data.router)
 app.include_router(api)
 
 # Last, and the order is what makes it safe: the dashboard's catch-all only ever

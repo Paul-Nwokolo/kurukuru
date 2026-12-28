@@ -282,3 +282,14 @@ Measures every combination of listener and probe socket options, on a port with
 a confirmed TIME_WAIT and on a live one. Standard library only, takes a second,
 runs anywhere. The results for Linux and Windows, and what follows for the port
 check, are in DECISIONS #80.
+
+## `update_cloud_config_rules.py` and `compare_cloud_config_check.py`
+
+The first refreshes the rules user-data is checked against from an installed
+cloud-init. The second, run on an Ubuntu machine, gives thousands of documents to
+both cloud-init's checker and ours and fails if they ever disagree. Run it after
+the first, and after changing `user_data_check.py`.
+
+```
+PYTHONPATH=backend python3 tools/compare_cloud_config_check.py 5000 1
+```
