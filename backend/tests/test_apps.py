@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import socket
 import subprocess
@@ -71,6 +72,23 @@ def test_an_apps_scripts_are_valid_shell(app):
     for file in cloud_config(app, "someone")["write_files"]:
         done = subprocess.run([sh, "-n"], input=file["content"].encode(), capture_output=True)
         assert done.returncode == 0, done.stderr.decode()
+
+
+@pytest.mark.parametrize("app", APPS, ids=lambda a: a.id)
+def test_setup_run_again_first_finishes_what_a_stop_interrupted(app):
+    """apt refuses everything until dpkg has configured what it unpacked."""
+    script = cloud_config(app, "someone")["write_files"][0]["content"]
+    assert 0 < script.index("dpkg --configure -a") < script.index("apt update")
+
+
+@pytest.mark.parametrize("app", APPS, ids=lambda a: a.id)
+def test_a_download_is_checked_before_it_is_unpacked(app):
+    if "curl" not in app.script or "https://" not in app.script:
+        pytest.skip("only uses packages")
+    fetched = app.script.index("https://")
+    checked = app.script.index("sha256sum -c", fetched)
+    assert app.script.index("tar -x") > checked
+    assert re.search(r"^sha256=[0-9a-f]{64}$", app.script, re.MULTILINE)
 
 
 def test_the_users_own_commands_run_after_the_apps():
@@ -218,7 +236,7 @@ def test_a_clone_has_the_app_and_a_port_of_its_own(client, says):  # noqa: F811
 # The command line ---------------------------------------------------------- #
 def test_apps_lists_them(cli):  # noqa: F811
     out = cli("apps").output
-    assert "docker" in out and "postgresql" in out
+    assert all(app.id in out for app in APPS)
 
 
 @pytest.mark.parametrize("state, code", [("ready", 0), ("failed", 1)])
@@ -242,3 +260,5 @@ def test_wait_waits_for_the_app_as_well(cli, monkeypatch, state, code):  # noqa:
     assert len(asked) > 2
     if state == "failed":
         assert "could not be set up" in result.output
+        # Only root can read that log.
+        assert "sudo tail" in result.output

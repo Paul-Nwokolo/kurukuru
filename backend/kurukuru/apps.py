@@ -9,8 +9,8 @@ the host, so there is no port to open and nothing in the guest that can call us.
 What the guest writes there is only ever shown as a status. A guest can lie in
 it, about itself, and gains nothing.
 
-Scripts install from Ubuntu's own archive, whose packages apt verifies. Adding
-an app that downloads anything else needs a pinned checksum.
+Scripts install from Ubuntu's own archive, whose packages apt verifies. Anything
+else an app downloads is checked against a pinned checksum.
 """
 
 from __future__ import annotations
@@ -53,8 +53,15 @@ class App:
 _APT = (
     "export DEBIAN_FRONTEND=noninteractive\n"
     "apt() { apt-get -q -o DPkg::Lock::Timeout=300 -o Acquire::Retries=3 \"$@\"; }\n"
+    # A machine stopped between unpacking and configuring refuses every install
+    # until this is done. Nothing to do on a first run.
+    "dpkg --configure -a || true\n"
     "apt update\n"
 )
+
+#: Checked against the SHA-1 wordpress.org publishes, which is all it publishes.
+#: A site updates itself afterwards, so this is only where a new one starts.
+_WORDPRESS = ("7.2", "acacf7a3a824549863e0815ad0f6b2733af8e57483957d44144bf1ba0fa8fc40")
 
 APPS: tuple[App, ...] = (
     App(
@@ -112,6 +119,120 @@ echo "alter role app password '$(cat "$file")'" | sql
             ("Database and user", "app"),
             ("Show the password", "{cli} ssh {name} -- cat postgresql-password"),
             ("Open a SQL prompt", "{cli} ssh {name} -- -t sudo -u postgres psql app"),
+        ),
+    ),
+    App(
+        id="wordpress",
+        name="WordPress",
+        summary="A WordPress site to build or test on, open in this computer's browser.",
+        cpus=1,
+        memory_mb=1024,
+        disk_gb=10,
+        # 8080 in the guest too: WordPress calls its own address, and that only
+        # works from inside if the port is the same on both sides.
+        ports=(AppPort(8080, "WordPress"),),
+        script=_APT + f"version={_WORDPRESS[0]}\nsha256={_WORDPRESS[1]}\n" + r"""site=/var/www/wordpress
+apt install -y apache2 libapache2-mod-php mariadb-server \
+  php-cli php-curl php-gd php-intl php-mbstring php-mysql php-xml php-zip
+if [ ! -e "$site/wp-load.php" ]; then
+  rm -rf "$site" /var/www/new
+  mkdir /var/www/new
+  curl -fsSL --retry 3 -o /var/www/new.tar.gz "https://wordpress.org/wordpress-$version.tar.gz"
+  echo "$sha256  /var/www/new.tar.gz" | sha256sum -c -
+  tar -xzf /var/www/new.tar.gz -C /var/www/new --no-same-owner
+  chown -R www-data: /var/www/new/wordpress
+  mv /var/www/new/wordpress "$site"
+  rm -rf /var/www/new /var/www/new.tar.gz
+fi
+
+# The site signs in to the database as the system user it runs as, so there is
+# no database password.
+systemctl enable --now mariadb
+mariadb -e "create database if not exists wordpress character set utf8mb4;
+  create user if not exists 'www-data'@'localhost' identified via unix_socket;
+  grant all on wordpress.* to 'www-data'@'localhost'"
+
+if [ ! -s "$site/wp-config.php" ]; then
+  {
+    cat << 'END'
+<?php
+define( 'DB_NAME', 'wordpress' );
+define( 'DB_USER', 'www-data' );
+define( 'DB_PASSWORD', '' );
+define( 'DB_HOST', 'localhost' );
+define( 'DB_CHARSET', 'utf8mb4' );
+define( 'DB_COLLATE', '' );
+// The address is the one it was asked for: the port outside this machine is
+// not known in here, and changes when the machine is cloned.
+$host = $_SERVER['HTTP_HOST'] ?? '';
+if ( ! preg_match( '/^[A-Za-z0-9.-]+(:[0-9]+)?$/D', $host ) ) {
+	$host = 'localhost:8080';
+}
+define( 'WP_HOME', 'http://' . $host );
+define( 'WP_SITEURL', WP_HOME );
+define( 'FS_METHOD', 'direct' );
+define( 'DISABLE_WP_CRON', true ); // /etc/cron.d/wordpress runs it.
+END
+    for key in AUTH_KEY SECURE_AUTH_KEY LOGGED_IN_KEY NONCE_KEY \
+      AUTH_SALT SECURE_AUTH_SALT LOGGED_IN_SALT NONCE_SALT; do
+      echo "define( '$key', '$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')' );"
+    done
+    cat << 'END'
+$table_prefix = 'wp_';
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
+require_once ABSPATH . 'wp-settings.php';
+END
+  } > "$site/wp-config.new"
+  chown www-data: "$site/wp-config.new"
+  chmod 640 "$site/wp-config.new"
+  mv "$site/wp-config.new" "$site/wp-config.php"
+fi
+echo "*/5 * * * * www-data php $site/wp-cron.php > /dev/null 2>&1" > /etc/cron.d/wordpress
+
+echo 'Listen 8080' > /etc/apache2/ports.conf
+cat > /etc/apache2/sites-available/wordpress.conf << END
+<VirtualHost *:8080>
+  DocumentRoot $site
+  <Directory $site>
+    AllowOverride All
+    Require all granted
+    FallbackResource /index.php
+  </Directory>
+</VirtualHost>
+END
+for dir in /etc/php/*/apache2/conf.d; do
+  printf 'upload_max_filesize = 64M\npost_max_size = 64M\n' > "$dir/90-wordpress.ini"
+done
+a2dissite -q 000-default
+a2ensite -q wordpress
+a2enmod -q rewrite
+systemctl enable apache2
+systemctl restart apache2
+
+home=$(getent passwd "$APP_USER" | cut -d: -f6)
+file="$home/wordpress-password"
+[ -s "$file" ] || (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$file")
+chown "$APP_USER:" "$file"
+cat > /usr/local/lib/wordpress-install.php << 'END'
+<?php
+define( 'WP_INSTALLING', true );
+function wp_new_blog_notification() {} // There is no mail here to send it by.
+require '/var/www/wordpress/wp-load.php';
+require ABSPATH . 'wp-admin/includes/upgrade.php';
+if ( ! is_blog_installed() ) {
+	wp_install( 'My site', 'admin', 'admin@example.com', false, '', trim( stream_get_contents( STDIN ) ) );
+}
+END
+runuser -u www-data -- php /usr/local/lib/wordpress-install.php < "$file"
+curl -fsS http://localhost:8080/wp-login.php | grep -q user_login
+""",
+        steps=(
+            ("Open the site", "http://127.0.0.1:{port_8080}"),
+            ("Manage it", "http://127.0.0.1:{port_8080}/wp-admin/"),
+            ("User name", "admin"),
+            ("Show the password", "{cli} ssh {name} -- cat wordpress-password"),
         ),
     ),
 )
