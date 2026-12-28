@@ -6,7 +6,7 @@ they share. Read it first. Before stopping, rewrite it (do not append) and push.
 
 **This repository is public: no names, addresses, passwords or tokens.**
 
-_Updated 2026-12-28, on the Linux laptop._
+_Updated 2026-12-29, on the Linux laptop._
 
 ## Now
 
@@ -24,8 +24,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | LINUX_LAPTOP_TESTS item 1 step 4: a Windows guest at logout and reboot | WordPress as a ready-made app |
-| Branch | `docs/windows-guest-shutdown` | `feat/wordpress-app` |
+| Now | LINUX_LAPTOP_TESTS item 1 step 4: a Windows guest at logout and reboot. It found that Windows with its display off ignores a stop and is killed after 90 s, 3 of 3; fixing that first, in `stop_instance` (`engines/qemu.py`) | WordPress as a ready-made app |
+| Branch | `docs/windows-guest-shutdown`, then `fix/windows-stop-display-off` | `feat/wordpress-app` |
 | Done | Items 1 to 4 run, except a Windows guest in item 1. All pass, item 1 with the fix of #10; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94) |
 | After that | `kurukuru launch NAME --app docker --wait`, the same with `postgresql`, and `kurukuru cp`: none has run on Linux | A small Kubernetes as a ready-made app |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
