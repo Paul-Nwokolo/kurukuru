@@ -130,8 +130,9 @@ def root(
             "--project",
             envvar=env_var("PROJECT"),
             help=(
-                "Scope commands to one project, by name or id. Organisational "
-                "only — it filters what you see, not what you may do."
+                "Work in one project, by name or id: instances elsewhere are "
+                "not listed and cannot be named. A guard against mistakes, not a "
+                "permission."
             ),
             show_default=False,
         ),

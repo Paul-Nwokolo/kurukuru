@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import webbrowser
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -84,6 +85,7 @@ def register(app: typer.Typer) -> None:
         "ssh",
         context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
     )(ssh)
+    app.command("cp")(cp)
     app.command("console")(console)
 
 
@@ -790,7 +792,7 @@ def _ssh_command(client: ApiClient, instance: dict, *, strict: bool = False) -> 
     return command
 
 
-def _exec(command: list[str]) -> None:
+def _exec(command: list[str], cwd: str | None = None) -> None:
     """Hand the terminal to ssh.
 
     On POSIX the process is *replaced*: ssh then owns the tty directly, so
@@ -804,28 +806,111 @@ def _exec(command: list[str]) -> None:
         # lost exactly when it is most wanted — a redirected run that failed.
         sys.stdout.flush()
         sys.stderr.flush()
+        if cwd is not None:
+            os.chdir(cwd)
         try:
             os.execvp(command[0], command)
         except FileNotFoundError as exc:
             raise CliError(
-                "ssh was not found on PATH.",
+                f"{command[0]} was not found on PATH.",
                 ExitCode.FAILURE,
                 hint="Install an OpenSSH client.",
             ) from exc
         # Unreachable: a successful execvp does not return. Stated explicitly
         # so the POSIX branch is terminal — without it, control would fall into
         # the Windows path below and run ssh a second time as a child.
-        raise CliError("ssh could not be started.", ExitCode.FAILURE)
+        raise CliError(f"{command[0]} could not be started.", ExitCode.FAILURE)
 
     try:
-        completed = subprocess.run(command, check=False)
+        completed = subprocess.run(command, check=False, cwd=cwd)
     except FileNotFoundError as exc:
         raise CliError(
-            "ssh was not found on PATH.",
+            f"{command[0]} was not found on PATH.",
             ExitCode.FAILURE,
             hint="Install the OpenSSH Client optional feature (Windows 10+ ships it).",
         ) from exc
     sys.exit(completed.returncode)
+
+
+# --------------------------------------------------------------------------- #
+# cp
+# --------------------------------------------------------------------------- #
+def cp(
+    ctx: typer.Context,
+    source: Annotated[str, typer.Argument(metavar="SOURCE")],
+    destination: Annotated[str, typer.Argument(metavar="DESTINATION")],
+    recursive: Annotated[
+        bool, typer.Option("--recursive", "-r", help="Copy a folder and all it contains.")
+    ] = False,
+    timeout: Annotated[
+        float,
+        typer.Option(
+            "--timeout",
+            help="Seconds to wait for the guest's SSH service before connecting anyway.",
+        ),
+    ] = SSH_READY_TIMEOUT,
+) -> None:
+    """Copy files into an instance or out of it, over SSH.
+
+    Write the instance's side as NAME:PATH. A path that does not start with / is
+    in the login user's home, and NAME: alone is that home.
+    """
+    out = Output()
+    there_from, there_to = _instance_path(source), _instance_path(destination)
+    if (there_from is None) == (there_to is None):
+        raise CliError(
+            "One side has to be in an instance and the other on this machine.",
+            ExitCode.INVALID,
+            hint=f"For example: {CLI_NAME} cp notes.txt web-01:notes.txt",
+        )
+    name, remote_path = there_from or there_to  # type: ignore[misc]
+    local = Path(os.path.abspath(Path(destination if there_from else source).expanduser()))
+    if there_from is None and not local.exists():
+        raise CliError(f"{local} does not exist.", ExitCode.NOT_FOUND)
+    if there_from is None and local.is_dir() and not recursive:
+        raise CliError(f"{local} is a folder.", ExitCode.INVALID, hint="Add -r to copy it.")
+    if there_from is not None and not local.parent.is_dir():
+        raise CliError(f"{local.parent} does not exist.", ExitCode.NOT_FOUND)
+
+    client = client_of(ctx)
+    instance = resolve_instance(client, name)
+    command, cwd = _scp_command(
+        _ssh_command(client, instance), remote_path, local,
+        download=there_from is not None, recursive=recursive,
+    )
+    wait_for_ssh_service(out, instance["ip_address"], int(instance["ssh_port"]), timeout)
+    out.note(" ".join(command))
+    _exec(command, cwd)
+
+
+def _instance_path(argument: str) -> tuple[str, str] | None:
+    """``("web", "/etc")`` for ``web:/etc``, or None for a path on this machine."""
+    name, colon, path = argument.partition(":")
+    if not colon or not name or "/" in name or "\\" in name:
+        return None
+    if os.name == "nt" and len(name) == 1:
+        return None  # a drive letter
+    return name, path
+
+
+def _scp_command(
+    ssh: list[str], remote_path: str, local: Path, *, download: bool, recursive: bool
+) -> tuple[list[str], str]:
+    """The scp argv for the same guest ``ssh`` reaches, and where to run it.
+
+    It runs in the local file's own folder and names the file as ``./name``.
+    Which scp a Windows user has decides what ``C:/x`` means, and Git Bash's
+    takes it for a file on a machine called C.
+    """
+    *options, target = ssh[1:]
+    options = ["-P" if option == "-p" else option for option in options]
+    remote = f"{target}:{remote_path or '.'}"
+    if local.is_dir() and (download or not local.name):
+        cwd, here = local, "."
+    else:
+        cwd, here = local.parent, f"./{local.name}"
+    command = ["scp", *options, *(["-r"] if recursive else [])]
+    return command + ([remote, here] if download else [here, remote]), str(cwd)
 
 
 # --------------------------------------------------------------------------- #

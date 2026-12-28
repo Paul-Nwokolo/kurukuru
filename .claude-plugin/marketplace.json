@@ -1,0 +1,12 @@
+{
+  "name": "kurukuru",
+  "description": "Plugins from the Kurukuru project",
+  "owner": { "name": "The Kurukuru project" },
+  "plugins": [
+    {
+      "name": "kurukuru",
+      "source": "./plugins/kurukuru",
+      "description": "Lets Claude work inside a throwaway virtual machine on your own computer"
+    }
+  ]
+}

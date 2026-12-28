@@ -1,0 +1,11 @@
+{
+  "name": "kurukuru",
+  "displayName": "Kurukuru",
+  "version": "0.1.0",
+  "description": "Lets Claude work inside a throwaway virtual machine on your own computer: create it, install and run things in it, snapshot it, and remove it",
+  "author": { "name": "The Kurukuru project", "url": "https://github.com/Paul-Nwokolo/kurukuru" },
+  "homepage": "https://github.com/Paul-Nwokolo/kurukuru/tree/main/plugins/kurukuru",
+  "repository": "https://github.com/Paul-Nwokolo/kurukuru",
+  "license": "Apache-2.0",
+  "keywords": ["virtual-machine", "sandbox", "qemu", "local-cloud"]
+}

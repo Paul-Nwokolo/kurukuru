@@ -146,6 +146,10 @@ def _unauthenticated(response: httpx.Response) -> CliError:
 class ApiClient:
     """Thin, typed-enough wrapper over the orchestrator's HTTP API."""
 
+    #: What ``--project`` named, if anything. Set by the CLI, for looking up
+    #: instances; the API has no notion of a current project.
+    project: str | None = None
+
     def __init__(
         self,
         base_url: str,

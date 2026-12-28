@@ -46,7 +46,29 @@ def client_of(ctx: typer.Context) -> ApiClient:
     from kurukuru.cli import auth_store
 
     stored = auth_store.load()
-    return ApiClient(config_of(ctx).api_url, token=stored.token if stored else None)
+    client = ApiClient(config_of(ctx).api_url, token=stored.token if stored else None)
+    client.project = config_of(ctx).project
+    return client
+
+
+def resolve_project(client: ApiClient, reference: str) -> dict:
+    """Find one project by id or by name.
+
+    Ids win over names, matching how instances resolve, so a name that happens
+    to look like an id cannot shadow the real one.
+    """
+    projects = client.projects()
+    for project in projects:
+        if project["id"] == reference:
+            return project
+    for project in projects:
+        if project["name"] == reference:
+            return project
+    raise CliError(
+        f"No project named '{reference}'.",
+        ExitCode.NOT_FOUND,
+        hint=f"Run '{CLI_NAME} projects ls' to see them.",
+    )
 
 
 def resolve_instance(
@@ -59,8 +81,15 @@ def resolve_instance(
     of terminated ones — the audit trail keeps them, and reusing a name is
     supported. Resolving to a terminated row while its live successor exists
     would point every command at the wrong thing.
+
+    Under ``--project`` only that project's instances are looked at. It used to
+    narrow ``ls`` alone, so ``--project scratch rm web`` destroyed the ``web`` of
+    whichever project had one.
     """
-    rows = client.instances(include_terminated=True)
+    project = resolve_project(client, client.project) if client.project else None
+    rows = client.instances(
+        include_terminated=True, project_id=project["id"] if project else None
+    )
 
     for row in rows:
         if row["id"] == reference:
@@ -82,7 +111,8 @@ def resolve_instance(
             return max(dead, key=lambda row: row.get("created_at") or "")
 
     raise CliError(
-        f"No instance named '{reference}'.",
+        f"No instance named '{reference}'"
+        + (f" in project '{project['name']}'." if project else "."),
         ExitCode.NOT_FOUND,
         hint=f"Run '{CLI_NAME} ls --all' to see every instance, including terminated ones.",
     )

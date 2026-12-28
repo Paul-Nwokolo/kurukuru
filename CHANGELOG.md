@@ -29,6 +29,10 @@ Design decisions behind these changes are recorded in
   server-sent events. The dashboard uses it, so a change made elsewhere shows at
   once and not at its next refresh
   ([DECISIONS #91](docs/DECISIONS.md)).
+- **A plugin for Claude Code** in `plugins/kurukuru`: Claude can create a VM, work
+  inside it and remove it
+  ([DECISIONS #92](docs/DECISIONS.md)).
+- **`kurukuru cp`** copies files into an instance and out of it.
 
 ### Fixed
 
