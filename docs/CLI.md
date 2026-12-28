@@ -163,10 +163,13 @@ kurukuru show db            # how to connect, once it is ready
 `docker` is Docker Engine and Compose. `postgresql` is a database called `app`,
 owned by a user called `app`, that programs on this computer can connect to on
 the port `show` gives. Its password is in the machine, in `postgresql-password`.
+`wordpress` is a WordPress site that opens in this computer's browser, at the
+address `show` gives; its password is in `wordpress-password`.
 
 The app is installed after the instance is Running, so without `--wait` it is not
 ready yet. If it fails, the machine still runs, and `show` says where the log is
-and how to try again.
+and how to try again. That works after a normal stop part way through. After a
+crash or a power cut, files may be damaged: if it fails again, launch a new one.
 
 #### `kurukuru check-user-data FILE`
 

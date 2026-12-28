@@ -1242,8 +1242,8 @@ def _record_app_state(instance_id: str, name: str, app_id: str, state: AppState)
         instance_name=name,
         actor=EventActor.RECONCILER,
         detail=None if ready else (
-            "The VM is running. Its log is /var/log/cloud-init-output.log, and "
-            "sudo app-setup tries again."
+            "The VM is running. In it, sudo tail -n 40 /var/log/cloud-init-output.log "
+            "shows the log, and sudo app-setup tries again."
         ),
     )
 

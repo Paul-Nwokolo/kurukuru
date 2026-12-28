@@ -4672,9 +4672,21 @@ user's settings win and their commands run after it.
   again. A machine stopped part way through says failed at its next boot, because
   cloud-init runs the script once.
 - **Built-in Ubuntu image only.** The scripts use its package names.
-- **Ubuntu's own packages only**, which apt verifies. Docker is therefore Ubuntu's
-  `docker.io`, not Docker's own build. An app that downloads anything else needs a
-  pinned checksum.
+- **Ubuntu's own packages where they will do**, which apt verifies. Docker is
+  therefore Ubuntu's `docker.io`, not Docker's own build. Anything else is checked
+  against a pinned checksum.
+- **WordPress comes from wordpress.org**, not Ubuntu, whose copy is years behind and
+  cannot update itself. The pinned version is only where a new site starts:
+  WordPress updates itself from there.
+- **WordPress is asked for its address and answers with it.** The port on this
+  computer is not known inside the machine, and a clone's differs, so the address
+  is taken from each request and not stored. A page may therefore hold links to the
+  port it was written at. Scheduled jobs run from cron, since WordPress would
+  otherwise start them by calling that address.
+- **Setup can be run again after a normal stop**, because it first lets dpkg finish
+  what it had unpacked. After a power cut it may not work: a machine killed during
+  the install came back with configuration files of zero length, which nothing
+  here repairs.
 - **PostgreSQL's password is made in the guest and stays there**, in a file only the
   login can read. So it is not in our database, its backups, or in front of a
   viewer.
@@ -4687,7 +4699,8 @@ user's settings win and their commands run after it.
 
 **Measured** on Windows with WHPX, from launch to ready: Docker 99 s, PostgreSQL
 89 s, with the base image already downloaded, and 150 s with two machines
-installing while the test suite ran. Not run on Linux.
+installing while the test suite ran. WordPress 209 s with two machines installing.
+Not run on Linux.
 
 ## Known limitations
 
