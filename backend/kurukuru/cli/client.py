@@ -20,6 +20,7 @@ sentence of our own would throw away the most useful text in the system.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -44,6 +45,10 @@ DEFAULT_TIMEOUT = 30.0
 #: backend's own budget for these is ~600s, so the client must outlast it or it
 #: would report a timeout for something that was about to succeed.
 BLOCKING_TIMEOUT = 900.0
+
+#: An event stream says something every 15 seconds even when nothing happens.
+#: Three missed in a row means the other end is gone.
+STREAM_SILENCE = 45.0
 
 #: Status codes whose meaning the exit-code table pins down.
 _STATUS_EXIT_CODES = {
@@ -362,6 +367,45 @@ class ApiClient:
     # ------------------------------------------------------------------ #
     # Events
     # ------------------------------------------------------------------ #
+    def follow_events(
+        self,
+        *,
+        instance_id: str | None = None,
+        kind: str | None = None,
+        after: str | None = None,
+    ) -> Iterator[dict | None]:
+        """Events as they happen, until the connection ends.
+
+        Yields None once connected, then an event at a time. A server that is
+        going away ends this normally; one that vanished raises after
+        ``STREAM_SILENCE`` seconds, three of its signs of life.
+        """
+        headers = {"Accept": "text/event-stream"}
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+        if after:
+            headers["Last-Event-ID"] = after
+        params = {k: v for k, v in (("instance_id", instance_id), ("kind", kind)) if v}
+        try:
+            with self._client().stream(
+                "GET", f"{self.base_url}/events/stream", params=params, headers=headers,
+                timeout=httpx.Timeout(DEFAULT_TIMEOUT, read=STREAM_SILENCE),
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    if response.status_code == 401:
+                        raise _unauthenticated(response)
+                    raise CliError(
+                        _detail(response),
+                        _STATUS_EXIT_CODES.get(response.status_code, ExitCode.FAILURE),
+                    )
+                yield None
+                for line in response.iter_lines():
+                    if line.startswith("data: "):
+                        yield json.loads(line[len("data: "):])
+        except httpx.TransportError as exc:
+            raise self._unreachable(exc) from exc
+
     def events(
         self,
         *,

@@ -212,6 +212,10 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     prune_events(settings.event_retention_days)
 
+    from kurukuru.event_feed import close_feed_when_server_stops
+
+    feed_closer = asyncio.create_task(close_feed_when_server_stops())
+
     reconciler: asyncio.Task[None] | None = None
     if settings.reconcile_interval_seconds > 0:
         reconciler = asyncio.create_task(
@@ -236,6 +240,9 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("%s v%s ready.", settings.app_name, settings.app_version)
     yield
 
+    feed_closer.cancel()
+    with suppress(asyncio.CancelledError):
+        await feed_closer
     if reconciler is not None:
         reconciler.cancel()
         with suppress(asyncio.CancelledError):

@@ -4596,6 +4596,36 @@ ran, and a clean document was applied in full.
 settings, which are not reported; and URL and hostname formats, which cloud-init
 did not check on that Ubuntu either.
 
+## 91. Events are streamed over HTTP, on top of polling
+
+**Context.** A script that waits for a VM, and the dashboard, could only ask
+again every few seconds. The events table already had one writer.
+
+**Decision.** `record_event` passes each event, after its commit, to every open
+`GET /events/stream` (`event_feed.py`).
+
+- **Server-sent events, not a WebSocket.** `curl` can read it, a browser
+  reconnects by itself and says where it was, and it signs in like every other
+  route.
+- **Polling stays.** An address appearing and memory in use are not events, and
+  nothing breaks without the stream. `launch --wait` still polls every 2 s.
+- **A stream gives its database connection back before it starts.** FastAPI keeps
+  a request's session until the response ends. The pool holds 15.
+- **It ends when the server is asked to stop.** uvicorn waits for open responses
+  before telling the application anything, so Ctrl-C would hang while a dashboard
+  was open. The feed watches the server's own `should_exit`.
+- **The credential is checked again every 15 s**, since nothing else would end the
+  stream of somebody who signed out.
+- **A reader 200 events behind is disconnected**, not buffered for. It resumes
+  from the table.
+- **The dashboard streams only while its tab is visible.** Browsers allow six
+  connections to a server across all tabs, so six forgotten ones would block the
+  seventh.
+
+**Not covered:** a reader that is connected but stopped, with its network buffers
+full, still delays a clean stop. That takes hundreds of unread events, and a
+second Ctrl-C ends it.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on
