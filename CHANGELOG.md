@@ -13,6 +13,14 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Fixed
+
+- **The console comes back by itself after a restart of Kurukuru that takes a few
+  seconds.** It was meant to try three times, but stopped at the first try when
+  nothing answered yet, and showed "Network Error" with a Reconnect button.
+- **The first click after leaving fullscreen in the console reaches the guest again.**
+  In Chromium it was lost, and the keys typed after it too.
+
 ## [0.3.0] — 2026-12-29
 
 ### Security
