@@ -4762,6 +4762,38 @@ certificate the second.
   `~/.kurukuru` is outside it, but the trial used its own directory and did not test
   the default.
 
+## 95. A Windows guest is asked to shut down twice
+
+**Context.** Stopping a VM presses its ACPI power button once and waits 90 s. A
+Windows guest whose display had turned itself off never shut down, and was killed.
+Windows does that after 10 idle minutes by default, so it is the usual state of a
+Windows VM nobody is using. Decision 57 had seen a full timeout once and called it
+designed behaviour; this may be why.
+
+**Measured** on bare-metal Ubuntu, KVM, QEMU 10.2.1, with one Windows 10 22H2 guest
+idle at its desktop. Its display timeout was shortened to a minute to save time.
+
+| | Result |
+|---|---|
+| Display off, one press | **Killed after 90 s, 3 of 3.** Windows recorded an unexpected shutdown each time |
+| Display off, a second press 5 s later | Off by itself after 15 to 16 s, 3 of 3 |
+| Display off, a Shift key and then one press | Off by itself after 11 to 12 s, 3 of 3 |
+| Display on, one press | Off by itself after 11 to 29 s, 9 of 9 |
+
+Five seconds after the first press the desktop was back on the screen and the guest
+was still up, 3 of 3: the press is spent on waking the display.
+
+**Decision.** For a Windows guest still up after 5 s, press again, once. It covers
+Stop, Restart, and the shutdown at logout or reboot, which all go through
+`stop_instance`.
+
+**Not the key press**, though it is quicker: it types into the guest, and needs to
+know whether the display is off. **Not Linux guests**: nothing showed they need it.
+A second press that cannot be delivered is ignored, because the likely reason is
+that the guest has just powered off.
+
+**Not measured:** WHPX, Windows Server, and a guest at its lock screen.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on
