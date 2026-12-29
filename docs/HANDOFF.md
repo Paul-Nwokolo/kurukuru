@@ -17,7 +17,7 @@ _Updated 2026-12-29, on the Windows laptop._
   and the maintainer says when there is enough for a release.
 - 0.1.5 users need 0.2.0 or newer for a security fix (#7), and on Ubuntu for VMs being
   killed at logout (#10).
-- `main` has everything finished so far (pull requests #3 to #41). Start new work with
+- `main` has everything finished so far (pull requests #3 to #44). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
@@ -36,8 +36,11 @@ features. Nobody tags or releases but the maintainer. What it carried:
 A fix from the Linux tests is in too (#34): the backend starts again at once when
 something was connected as it stopped.
 
-**Next, on the Windows laptop:** the launch videos, filmed on 0.3.0 as released, and
-the Microsoft Store package. The Store name is not reserved yet: Partner Center shows
+**Next, on the Linux laptop:** the launch videos, on 0.3.0 as released, starting with
+one that introduces Kurukuru. The maintainer carries the kit and the finished files
+between the laptops by hand: **video files and the kit do not go in this repository.**
+**Next, on the Windows laptop:** uploading each video once the maintainer approves it,
+and the Microsoft Store package. The Store name is not reserved yet: Partner Center shows
 an error on Microsoft's side.
 
 ## Who is doing what
@@ -46,8 +49,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing claimed. LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found and fixed, in #39 (a container's memory limit) and #40 (the browser console, on every host; since tried on Windows, results below). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Launch videos and the Microsoft Store package. The console fixes of #40 are tested on Windows: one needed more, in #43 (results below) |
-| Branch | none | `fix/console-outlasts-a-restart`, waiting for the maintainer |
+| Now | The introduction video, from `BRIEF.md` in the kit the maintainer brings. Nothing is posted from this laptop. Earlier: LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found and fixed, in #39 (a container's memory limit) and #40 (the browser console, on every host; since tried on Windows, results below). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Uploading approved videos, and the Microsoft Store package. The second video is made. The console fixes of #40 are tested on Windows, and the one that needed more is merged (#43, results below) |
+| Branch | none | none |
 | Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8). The four ready-made apps and `kurukuru cp` work on Linux; found and fixed WordPress's admin address looping, which affects every host | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 and 0.3.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress (#22) and a small Kubernetes (#23) as ready-made apps |
 | After that | LINUX_LAPTOP_TESTS items 5 and 6. Item 5 needs Windows Server media, item 6 a Windows 11 ISO and `swtpm` | Fixes for whatever people report on 0.3.0 |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
@@ -105,7 +108,8 @@ with Ctrl-Break, which ends it cleanly.
 - **Fix, in #43:** it keeps trying for 15 s. Chrome 5 of 5 and
   Firefox 3 of 3 for the same restart, and 3 of 3 in each when down for over 10 s. With
   the backend stopped for good it says "Disconnected" after 16.7 s in Chrome and 21.3 s
-  in Firefox. Not run on Linux.
+  in Firefox. On Linux too, Chromium 156 and Firefox 162: every check passed, with
+  "Disconnected" after about 16.5 s in both.
 - A refused connection fails at once in Chrome here and after about 2 s in Firefox,
   which is why check 2 differs.
 - Two Firefox runs of check 2 were interrupted by another window coming to the front, and
@@ -113,5 +117,5 @@ with Ctrl-Break, which ends it cleanly.
 
 ## Waiting for the maintainer
 
-- Merging the console fix (#43), and these results.
+- Approving each video before it is posted.
 - macOS has never been run. It needs a Mac to test on before anything is claimed.
