@@ -1658,6 +1658,19 @@ that machine, in `/srv/kurukuru/logs/0.2.0/windows/`.
     Five seconds later the desktop was back and the guest still up, 3 of 3. A second
     press then shut it down, 3 of 3.
 
+### `kurukuru cp` on Linux
+
+On 2026-12-29, the same machine, `main` at `8b75cba`, two Ubuntu guests under KVM.
+Output is in `/srv/kurukuru/logs/apps-on-linux/`. Every check passed, 3 of 3:
+
+- A 50 MB file in and out, byte-identical, and between two guests in two steps.
+- Names with a space, a quote, `$`, `;` and accents, one starting with a dash, and
+  an empty file. A script kept its executable bit.
+- A folder in and out, with a hidden folder and a name with a space inside.
+- A file that is missing on either side, a folder without `-r`, a place the login may
+  not write, an unknown or stopped machine, and no machine named: each fails with an
+  error and a non-zero exit code.
+
 ## Guiding rule, and where it was applied
 
 The brief's rule was to prefer genuinely portable code over branching, and to
