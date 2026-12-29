@@ -38,7 +38,8 @@ way; do not delete them.
 [PORTABILITY.md](PORTABILITY.md#020-on-bare-metal). **Item 1 failed its
 first step** (finding 42), passed its second, and its VMs shut down in time in the
 third. With the fix of DECISIONS #89, steps 1 and 3 both
-pass. Step 4, the Windows guest, is still to run. Item 3 has also passed as the
+pass. Step 4, the Windows guest, passed on 2026-12-29 at both a logout and a
+reboot, once Windows was asked to shut down twice (finding 44). Item 3 has also passed as the
 background service, 3 of 3.
 
 ## 1. A real logout and a real reboot shut VMs down cleanly

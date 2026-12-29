@@ -640,8 +640,8 @@ function InstanceAppSection({
         {app.state === 'failed' && (
           <p>
             <span className="text-danger">It could not be set up.</span> The VM is running.
-            Its log is <code>/var/log/cloud-init-output.log</code>, and{' '}
-            <code>sudo app-setup</code> inside it tries again.
+            Inside it, <code>sudo tail -n 40 /var/log/cloud-init-output.log</code> shows the
+            log, and <code>sudo app-setup</code> tries again.
           </p>
         )}
         {app.state === 'ready' &&
@@ -650,7 +650,13 @@ function InstanceAppSection({
               <div className="mb-1.5 text-xs text-text-subtle">{step.label}</div>
               <div className="flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate rounded border border-border bg-surface px-2.5 py-1.5 data text-xs text-text-muted">
-                  {step.text}
+                  {/^https?:/.test(step.text) ? (
+                    <a href={step.text} target="_blank" rel="noreferrer" className="underline">
+                      {step.text}
+                    </a>
+                  ) : (
+                    step.text
+                  )}
                 </code>
                 <CopyButton value={step.text} title={`Copy: ${step.label}`} />
               </div>

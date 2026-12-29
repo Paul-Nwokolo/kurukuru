@@ -14,7 +14,7 @@ _Updated 2026-12-29, on the Linux laptop._
   `main` is over.
 - 0.1.5 users need 0.2.0 for a security fix (#7), and on Ubuntu for VMs being
   killed at logout (#10).
-- `main` has everything finished so far (pull requests #3 to #20). Start new work with
+- `main` has everything finished so far (pull requests #3 to #22). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
@@ -24,10 +24,10 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | LINUX_LAPTOP_TESTS item 1 step 4: a Windows guest at logout and reboot. It found that Windows with its display off ignores a stop and is killed after 90 s, 3 of 3; fixing that first, in `stop_instance` (`engines/qemu.py`) | WordPress as a ready-made app |
-| Branch | `docs/windows-guest-shutdown`, then `fix/windows-stop-display-off` | `feat/wordpress-app` |
-| Done | Items 1 to 4 run, except a Windows guest in item 1. All pass, item 1 with the fix of #10; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94) |
-| After that | `kurukuru launch NAME --app docker --wait`, the same with `postgresql`, and `kurukuru cp`: none has run on Linux | A small Kubernetes as a ready-made app |
+| Now | Nothing claimed | A small Kubernetes as a ready-made app |
+| Branch | `fix/windows-stop-display-off` (#24), then `docs/windows-guest-shutdown`; both need only merging, in that order | `feat/kubernetes-app` |
+| Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress as a ready-made app (#22) |
+| After that | `kurukuru launch NAME --app docker --wait`, the same with `postgresql`, and `kurukuru cp`: none has run on Linux. Also `--app wordpress` and `--app kubernetes` | More systems to choose from (ROADMAP, After 0.2.0, item 2) |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
 Shared by both, so keep edits small and pull first: this file, `CHANGELOG.md`,
@@ -49,7 +49,7 @@ On bare metal, Ubuntu, KVM, QEMU 10.2.1, from a source checkout.
 | Item | Result |
 |---|---|
 | Setup | Service updated and database migrated cleanly |
-| 1. Logout and reboot | **Fails** at logout with lingering off: Ubuntu gives everything 5 s to stop, and both VMs were killed 1.5 s after reaching their power-off stage (PORTABILITY finding 42). **Passes** with lingering on: both VMs kept running. Reboot: both VMs **shut down in time**, once, with the same 5 s limit running out just after. **With the fix (#10):** the logout passes, once, with a guest that needed 16 s, and so does a reboot |
+| 1. Logout and reboot | **Fails** at logout with lingering off: Ubuntu gives everything 5 s to stop, and both VMs were killed 1.5 s after reaching their power-off stage (PORTABILITY finding 42). **Passes** with lingering on: both VMs kept running. Reboot: both VMs **shut down in time**, once, with the same 5 s limit running out just after. **With the fix (#10):** the logout passes, once, with a guest that needed 16 s, and so does a reboot. **With a Windows guest too, and #24:** both pass, one run each. Without #24, Windows with its display off is killed (DECISIONS #95). Not tried on WHPX: the fix applies there too |
 | 2. Stop, then start at once | **Pass: 10 of 10**, with an SSH session confirmed open at each stop. A plain bind was blocked every time, so the old check would have refused all ten |
 | 3. Install from the wheel | **Pass**, one full run under KVM from pipx: launch, SSH, browser console, stop and start, snapshot and restore, terminate. As the background service: every step, 3 of 3 |
 | 4. Desktop audio left alone | **Pass.** No PipeWire or bus connection and no audio module on any of 21 QEMU processes. QEMU started without the fix connected 3 of 3 times |

@@ -1497,7 +1497,7 @@ Phase 19.
 The same machine as Phase 19: Ubuntu, KVM, QEMU 10.2.1, Python 3.14.4, on
 2026-12-24, at commit `9feacb2`. These are items 1 to 4 of
 [LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md). Item 1 ran at `666a258`,
-without its Windows guest step. Predictions were written before items 1, 2 and 4
+without its Windows guest step, which has [its own section](#a-windows-guest-at-logout-and-reboot). Predictions were written before items 1, 2 and 4
 ran.
 Scripts and output are on that machine, in `/srv/kurukuru/logs/0.2.0/` and
 `/srv/kurukuru/logs/0.2.0/wheel/`.
@@ -1615,6 +1615,48 @@ default audio by itself. It detected nothing and proved nothing.
     running. Two idle guests under KVM, helper run by hand with the
     backend alive: it returned 0 to 1 s after the last VM was off in 4 of 4 runs
     (6.4 to 9.6 s in all), against 31 s after, 2 of 2, without the fix.
+
+### A Windows guest at logout and reboot
+
+Step 4 of item 1, on 2026-12-28 and 29. The same machine, and a source checkout
+running as the service: `main` at `836b0f8`, then the fix of #24 on `c4b2b3a`. The
+guest was Windows 10 22H2 with 4 vCPUs and 4 GB, installed for this from an answer
+file, signed in and idle at its desktop. At each sign-in it wrote its own shutdown
+records to the serial port, so "clean" below is what Windows recorded. Output is on
+that machine, in `/srv/kurukuru/logs/0.2.0/windows/`.
+
+| | Predicted | Measured |
+|---|---|---|
+| `kurukuru stop`, display on | clean | Off by itself in 11 to 29 s, 9 of 9. Windows recorded 8 as clean; the first is below |
+| `kurukuru stop`, display off | killed at the limit | **Killed after 90 s, 3 of 3.** Finding 44 |
+| The same, with the fix | clean, about 16 s | **Clean, 17 to 18 s, 3 of 3** |
+| Log out, lingering off, with the fix | clean, under 30 s | **All three VMs off and Windows clean.** User manager stopped by itself after 21.1 s |
+| Reboot, lingering on, with the fix | the same | **All three VMs off and Windows clean.** User manager stopped by itself after 19.1 s |
+
+- **The logout and the reboot are one run each**, with two Linux guests beside the
+  Windows one and its display off at the start. Both Linux logs end in `reboot: Power
+  down`, `qemu-img check` was clean on all three disks, and nothing of Kurukuru's was
+  killed.
+- **Both needed more than Ubuntu's 5 s**, so without the longer limit of finding 42
+  they would have failed.
+- **"Off" for Windows is Fast Startup:** it saves its kernel to disk and resumes it
+  at the next start. That is its default, and it was left alone.
+- **One failure is not explained.** After the first stop following the install,
+  Windows could not resume (`0xC0000411`, "a fatal error occurred processing the
+  restoration data"), booted in full, and recorded an unexpected shutdown. QEMU had
+  exited by itself. A USB CD removed between the stop and the start was suspected and
+  ruled out, 0 of 3. It did not happen again.
+- The display timeout was shortened from 10 minutes to 1 to save time.
+- The install ran in one QEMU process from start to desktop, so both of Setup's
+  restarts recovered by themselves again.
+- **Not covered:** a guest at its lock screen, Windows Server, a guest with unsaved
+  work open, and WHPX.
+
+44. **A Windows guest with its display off ignores the first request to shut
+    down** — **breaks** the clean shutdown of every idle Windows VM — *fixed in #24,
+    DECISIONS #95*. The power button press wakes the display and does nothing else.
+    Five seconds later the desktop was back and the guest still up, 3 of 3. A second
+    press then shut it down, 3 of 3.
 
 ## Guiding rule, and where it was applied
 

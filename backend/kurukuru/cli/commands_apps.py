@@ -62,7 +62,7 @@ def wait_for_app(
                     ExitCode.FAILURE,
                     hint=(
                         f"Read the log with '{CLI_NAME} ssh {name} -- "
-                        "tail -n 40 /var/log/cloud-init-output.log'."
+                        "sudo tail -n 40 /var/log/cloud-init-output.log'."
                     ),
                 )
             if instance["status"] != "Running":
@@ -93,7 +93,7 @@ def print_app(out: Output, client: ApiClient, instance: dict) -> None:
     if app["state"] == "failed":
         out.human(
             f"  log       {CLI_NAME} ssh {escape(instance['name'])} -- "
-            "tail -n 40 /var/log/cloud-init-output.log"
+            "sudo tail -n 40 /var/log/cloud-init-output.log"
         )
         out.human(
             f"  try again {CLI_NAME} ssh {escape(instance['name'])} -- "

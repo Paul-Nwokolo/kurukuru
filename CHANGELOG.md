@@ -15,8 +15,8 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
-- **Ready-made apps.** Launch a machine with Docker or PostgreSQL already set up,
-  from the launch form or with `kurukuru launch NAME --app docker`. The instance's
+- **Ready-made apps.** Launch a machine with Docker, PostgreSQL, WordPress or a
+  small Kubernetes already set up, from the launch form or with `kurukuru launch NAME --app docker`. The instance's
   page and `kurukuru show` say when it is ready, or that it failed, and how to use
   it. `kurukuru apps` lists them
   ([DECISIONS #93](docs/DECISIONS.md)).

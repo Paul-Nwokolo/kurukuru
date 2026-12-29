@@ -264,10 +264,11 @@ def open_nearest_forward(
     *,
     guest_port: int,
     description: str,
+    first: int,
     tries: int,
 ) -> PortForward | None:
-    """Forward ``guest_port`` from the same port here, or the next free one."""
-    for host_port in range(guest_port, min(guest_port + tries, 65536)):
+    """Forward ``guest_port`` from port ``first`` here, or the next free one."""
+    for host_port in range(first, min(first + tries, 65536)):
         try:
             _check_collision(
                 session, settings, instance,

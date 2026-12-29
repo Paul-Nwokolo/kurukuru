@@ -56,8 +56,8 @@ machine is in [LINUX_LAPTOP_TESTS.md](LINUX_LAPTOP_TESTS.md).
 In this order. A release waits until there is enough here to be worth upgrading
 for.
 
-1. ~~Ready-made apps: Docker and PostgreSQL~~, done
-   ([DECISIONS #93](DECISIONS.md)). WordPress and a small Kubernetes are next.
+1. ~~Ready-made apps: Docker, PostgreSQL, WordPress and a small Kubernetes~~, done
+   ([DECISIONS #93](DECISIONS.md)).
 2. More systems to choose from, such as Debian and Fedora, downloaded and verified
    for you.
 3. Several machines described in one file and started together.
