@@ -164,7 +164,9 @@ kurukuru show db            # how to connect, once it is ready
 owned by a user called `app`, that programs on this computer can connect to on
 the port `show` gives. Its password is in the machine, in `postgresql-password`.
 `wordpress` is a WordPress site that opens in this computer's browser, at the
-address `show` gives; its password is in `wordpress-password`.
+address `show` gives; its password is in `wordpress-password`. `kubernetes` is a
+cluster of one machine (K3s), used from inside it or with `kubectl` on this
+computer; `show` gives the commands. It downloads about 280 MB.
 
 The app is installed after the instance is Running, so without `--wait` it is not
 ready yet. If it fails, the machine still runs, and `show` says where the log is

@@ -200,8 +200,8 @@ is in [docs/PORTABILITY.md](docs/PORTABILITY.md).
   `--json` on every read command and a documented exit-code table. See below.
 - **SSH key pairs** — import your own or generate one, and choose which go on an
   instance. The orchestrator's key remains the default.
-- **Ready-made apps** — launch a machine with Docker, PostgreSQL or WordPress already
-  set up, and be told when it is ready and how to use it.
+- **Ready-made apps** — launch a machine with Docker, PostgreSQL, WordPress or a
+  small Kubernetes already set up, and be told when it is ready and how to use it.
 - **Custom user-data** — supply your own cloud-config; it is merged with the
   generated one rather than replacing it, so you keep your login. Misspelled
   settings and similar mistakes are pointed out before you launch.
