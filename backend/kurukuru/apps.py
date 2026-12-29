@@ -213,12 +213,15 @@ fi
 echo "*/5 * * * * www-data php $site/wp-cron.php > /dev/null 2>&1" > /etc/cron.d/wordpress
 
 echo 'Listen 8080' > /etc/apache2/ports.conf
+# DirectoryIndex: Apache's own list starts with index.html, and a missing one falls
+# back to /index.php, which sends /wp-admin/ to itself for ever.
 cat > /etc/apache2/sites-available/wordpress.conf << END
 <VirtualHost *:8080>
   DocumentRoot $site
   <Directory $site>
     AllowOverride All
     Require all granted
+    DirectoryIndex index.php
     FallbackResource /index.php
   </Directory>
 </VirtualHost>
@@ -247,7 +250,7 @@ if ( ! is_blog_installed() ) {
 }
 END
 runuser -u www-data -- php /usr/local/lib/wordpress-install.php < "$file"
-curl -fsS http://localhost:8080/wp-login.php | grep -q user_login
+curl -fsSL http://localhost:8080/wp-admin/ | grep -q user_login
 """,
         steps=(
             ("Open the site", "http://127.0.0.1:{port_8080}"),
