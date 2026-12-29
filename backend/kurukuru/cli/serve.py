@@ -135,10 +135,19 @@ def _refuse_if_port_unusable(host: str, port: int) -> None:
 
     Worth checking before uvicorn starts, because uvicorn's own failure is an
     OSError from inside asyncio that names neither the port nor what to do.
+
+    The probe reuses addresses where the server's own socket does. Without that, a
+    connection open when the last backend stopped (a dashboard, ``events --follow``)
+    looked like a listener for 60 s on Linux, and the service stayed down that long
+    after a restart (DECISIONS #80 has the same mistake with VM ports).
     """
+    from kurukuru.engines.ports import PROBE_REUSES_ADDRESS
+
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     probe = socket.socket(family, socket.SOCK_STREAM)
     try:
+        if PROBE_REUSES_ADDRESS:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind((host, port))
     except OSError as exc:
         raise _port_error(host, port, exc) from exc

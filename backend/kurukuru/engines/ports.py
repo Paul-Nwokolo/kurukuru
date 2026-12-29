@@ -31,7 +31,7 @@ _BIND_HOST = "127.0.0.1"
 #: bind *steal* a live listener's port, and a TIME_WAIT never blocked a plain
 #: bind there to begin with. Both measured by tools/timewait_bind.py
 #: (DECISIONS #80), and QEMU itself sets it on POSIX only.
-_PROBE_REUSES_ADDRESS = sys.platform != "win32"
+PROBE_REUSES_ADDRESS = sys.platform != "win32"
 
 
 class PortAllocationError(Exception):
@@ -58,7 +58,7 @@ def is_port_free(port: int, host: str = _BIND_HOST) -> bool:
 
 def _bind_error(port: int, host: str) -> OSError | None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        if _PROBE_REUSES_ADDRESS:
+        if PROBE_REUSES_ADDRESS:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, port))

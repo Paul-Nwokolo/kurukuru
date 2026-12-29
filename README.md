@@ -17,12 +17,11 @@ monthly bill, or a hypervisor GUI.
 [dark](docs/images/dashboard.png) too, and follows your system setting by
 default.</sub>
 
-**Windows is the supported platform, today.** It runs on Windows 10 and 11 with
-hardware acceleration. On Linux it installs as a Python package with a systemd
-user service, and it has run VMs under KVM on one real Ubuntu machine. That is
-not enough to call Linux supported:
-[INSTALL-LINUX.md](docs/INSTALL-LINUX.md) lists what has been shown and what has
-not. macOS has code paths and nothing else. See
+**It runs on Windows 10 and 11, and on Ubuntu 26.04 with KVM.** Windows has an
+installer. On Ubuntu it is a Python package with a systemd user service, tested on
+one computer; [INSTALL-LINUX.md](docs/INSTALL-LINUX.md) lists what was run there.
+Other distributions may work and have not been tried. macOS has code paths and
+nothing else. See
 [Platform support](#platform-support).
 
 **One machine, one owner, and an unsigned installer.** It manages VMs on the
@@ -172,8 +171,8 @@ valid signature today, and which do not — are in
 |---|---|
 | **Windows 11** + Windows Hypervisor Platform | Validated. The reference platform |
 | **Ubuntu 24.04** (software emulation) | Validated: install, full VM lifecycle, SSH, console, ISO boot, image import, the CLI, and the test suite all pass |
-| **Ubuntu 26.04** + KVM | **Works on the one machine it was tried on**, with QEMU 10.2.1: launch, SSH, browser console, stop and start, snapshots, port forwards. Not claimed as supported |
-| **Linux packaging** (pipx + systemd user service) | **One full VM run** from a pipx install, started with `kurukuru serve`. Not yet run that way as the service. Ubuntu can cut VMs off at logout; see [INSTALL-LINUX.md](docs/INSTALL-LINUX.md) |
+| **Ubuntu 26.04** + KVM | **Supported.** Tested on one computer, with QEMU 10.2.1: the pipx install as a background service, an upgrade with a VM running, the full VM lifecycle, snapshots and the browser console. From a source checkout: ready-made apps, Debian, Fedora and Windows 10 guests, `kurukuru up`, and logout and reboot. For those last two, accept the [longer limit](docs/INSTALL-LINUX.md#time-for-vms-to-shut-down) `service install` offers |
+| **Other Linux distributions** | **Not tested** |
 | **macOS / HVF** | **Untested.** Code paths exist; nobody has run them |
 
 The Ubuntu 24.04 run had no hardware virtualization, so its boots took minutes.
@@ -262,9 +261,9 @@ is in [docs/SECURITY.md](docs/SECURITY.md).
 
 | Component | Version | Notes |
 |---|---|---|
-| Python | 3.11+ | Tested on 3.13.7 (Windows) and 3.12.3 (Ubuntu 24.04) |
+| Python | 3.11+ | Tested on 3.13.7 (Windows), 3.12.3 (Ubuntu 24.04) and 3.14.4 (Ubuntu 26.04) |
 | Node.js | 18+ | Tested on 24.15.0. Only needed for the dashboard |
-| QEMU | 8.0+ | Tested on 11.1.0 (Windows) and 8.2.2 (Ubuntu) |
+| QEMU | 8.0+ | Tested on 11.1.0 (Windows), 8.2.2 (Ubuntu 24.04) and 10.2.1 (Ubuntu 26.04) |
 | Accelerator | WHPX on Windows · KVM on Linux · HVF on macOS | Optional but strongly wanted; without it VMs fall back to software emulation and boot roughly 30× slower |
 
 `qemu-system-x86_64` and `qemu-img` must be on `PATH`, or pointed at explicitly
@@ -566,8 +565,8 @@ The short version is under [Honest limitations](#honest-limitations); in full:
   it means credentials and VM framebuffers cross the wire in the clear. Put a
   reverse proxy in front of it and terminate TLS there. See
   [docs/SECURITY.md](docs/SECURITY.md).
-- **Supported on Windows only.** Linux has been run on one real machine, macOS
-  never. (That is the *host*. Windows **guests** are a separate matter — see
+- **Supported on Windows and on Ubuntu 26.04 with KVM.** The Ubuntu tests were all on
+  one computer. Other distributions have not been tried, and macOS never. (That is the *host*. Windows **guests** are a separate matter — see
   below.)
 - **Linux guests are the well-trodden path.** Windows 10 has completed an
   install and passed the post-install scorecard; it is one install rather than a
@@ -675,7 +674,7 @@ ergonomics.
 - [CLI reference](docs/CLI.md) — install, configuration, every command, the
   exit-code table and the scripting contract.
 - [Portability](docs/PORTABILITY.md) — where the code assumed Windows, what was
-  fixed, and what a Linux host still has to confirm.
+  fixed, and what was measured on Linux.
 - [Windows guests](docs/WINDOWS.md) — status: what is established, what is
   eliminated with evidence, and why no result here is believable from a single
   run.

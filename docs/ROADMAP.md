@@ -62,7 +62,8 @@ for.
    ([DECISIONS #96](DECISIONS.md)).
 3. ~~Several machines described in one file and started together~~, done
    ([DECISIONS #98](DECISIONS.md)).
-4. Linux as a supported host.
+4. ~~Linux as a supported host~~, done for Ubuntu 26.04 with KVM
+   ([DECISIONS #99](DECISIONS.md)).
 
 ## Considered, not scheduled
 

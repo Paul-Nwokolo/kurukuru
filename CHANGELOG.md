@@ -15,6 +15,10 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
+- **Linux is supported: Ubuntu 26.04 with KVM.** Install with pipx, and
+  `kurukuru service install` runs it in the background. Tested on one computer; other
+  distributions have not been tried
+  ([INSTALL-LINUX](docs/INSTALL-LINUX.md), [DECISIONS #99](docs/DECISIONS.md)).
 - **Several machines from one file.** Describe them in `kurukuru.yaml`, and
   `kurukuru up` launches them, opens their ports and waits until they are ready.
   They reach each other by name. `kurukuru down` stops them
@@ -57,6 +61,10 @@ Design decisions behind these changes are recorded in
   killed after 90 seconds: shut those down from inside.
 - **Machines launched at the same moment could be given the same ports**, and the
   second one failed to boot.
+- **On Linux, the service could stay down for a minute after a restart or an
+  upgrade**, saying something was already listening on its port. It happened when a
+  dashboard or `kurukuru events --follow` was connected at the time. VMs were not
+  affected.
 - **On Windows, no VM could be launched, or a stopped one started, after Windows
   had set aside the ports Kurukuru uses for SSH**, until the computer was
   restarted. Another port is used instead
