@@ -15,11 +15,16 @@ allotment yet. Neither is visible to `psutil`.
 Degrades rather than blocks: if psutil is missing or a probe raises, capacity
 falls back to permissive limits with a warning. Refusing every launch because a
 *capacity check* broke would be a worse failure than the one it prevents.
+
+Inside a container the totals are the container's, not the machine's: Linux
+kills a VM that grows past the container's memory limit, and psutil cannot see
+that limit (DECISIONS #100).
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import shutil
 import time
 from dataclasses import asdict, dataclass, field
@@ -105,6 +110,48 @@ def _disk_free_bytes(settings: Settings) -> tuple[int, int]:
     return usage.total, usage.free
 
 
+#: Where Linux shows a process its own control group, and where it mounts them.
+_CGROUP_SELF = Path("/proc/self/cgroup")
+_CGROUP_ROOT = Path("/sys/fs/cgroup")
+
+
+def _cgroup_limits() -> tuple[int | None, float | None]:
+    """(memory in bytes, CPUs) this process is limited to, or None for no limit.
+
+    Linux with cgroup v2 only. A limit on any parent applies too, so this walks
+    up from our own group and keeps the smallest. In a container the group is
+    normally shown as the root, which on an ordinary host has neither file.
+    """
+    try:
+        lines = _CGROUP_SELF.read_text().splitlines()
+    except OSError:  # not Linux
+        return None, None
+    own = next((line[3:] for line in lines if line.startswith("0::")), None)
+    if own is None or ".." in own:
+        return None, None
+
+    memory: int | None = None
+    cpus: float | None = None
+    group = _CGROUP_ROOT / own.lstrip("/")
+    while True:
+        try:
+            value = (group / "memory.max").read_text().strip()
+            if value != "max":
+                memory = min(int(value), memory or int(value))
+        except (OSError, ValueError):
+            pass
+        try:
+            quota, period = (group / "cpu.max").read_text().split()
+            if quota != "max":
+                share = int(quota) / int(period)
+                cpus = min(share, cpus or share)
+        except (OSError, ValueError, ZeroDivisionError):
+            pass
+        if group == _CGROUP_ROOT:
+            return memory, cpus
+        group = group.parent
+
+
 def compute_capacity(session: Session, settings: Settings | None = None) -> HostCapacity:
     """Measure the host and subtract what we have already promised."""
     settings = settings or get_settings()
@@ -128,6 +175,14 @@ def compute_capacity(session: Session, settings: Settings | None = None) -> Host
             vm = psutil.virtual_memory()
             memory_total_mb = vm.total // _MB
             memory_available_mb = vm.available // _MB
+
+            memory_limit, cpu_limit = _cgroup_limits()
+            if memory_limit is not None:
+                memory_total_mb = min(memory_total_mb, memory_limit // _MB)
+                memory_available_mb = min(memory_available_mb, memory_total_mb)
+            if cpu_limit is not None:
+                # Rounded up: 1.5 CPUs still runs two vCPUs, only slower.
+                cpu_total = min(cpu_total, max(1, math.ceil(cpu_limit)))
         except Exception as exc:  # noqa: BLE001 - a probe must never block launches
             degraded = True
             warnings.append(f"Could not read host resources ({exc}); limits are permissive.")

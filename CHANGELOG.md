@@ -20,6 +20,10 @@ Design decisions behind these changes are recorded in
   nothing answered yet, and showed "Network Error" with a Reconnect button.
 - **The first click after leaving fullscreen in the console reaches the guest again.**
   In Chromium it was lost, and the keys typed after it too.
+- **In a container with a memory or CPU limit, Kurukuru now counts the limit** instead
+  of the whole computer. Before, it allowed a VM larger than the container, and Linux
+  killed that VM as soon as its guest used the memory. Linux only
+  ([DECISIONS #100](docs/DECISIONS.md)).
 
 ## [0.3.0] — 2026-12-29
 
