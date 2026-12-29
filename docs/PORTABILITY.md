@@ -1665,6 +1665,42 @@ that machine, in `/srv/kurukuru/logs/0.2.0/windows/`.
     Both are killed when the wait runs out: DECISIONS #95 has the measurements.
     Unlock the guest and save its work, or shut it down from inside, first.
 
+### Ready-made apps on Linux
+
+On 2026-12-29, the same machine, `main` at `8b75cba`, one app at a time. Each run
+launched a new machine, used the app, copied files, stopped and started the machine,
+and used the app again. Output is in `/srv/kurukuru/logs/apps-on-linux/`.
+
+| App | Launch to ready | Checked from this computer | Result |
+|---|---|---|---|
+| `docker` | 176, 235, 237 s | A container runs; Compose is there | 3 of 3 |
+| `postgresql` | 194, 202, 207 s | Signs in, rows survive the restart, a wrong password is refused | 3 of 3 |
+| `wordpress` | 229, 238, 263 s | The site opens; signing in reaches the admin pages | 3 of 3 **with the fix of finding 46**; without it, none |
+| `kubernetes` | 470 s | Node Ready; its API answers with the copied access file | **1 of 1**: run once, for its 280 MB download |
+
+- **The times are mostly download**, at 170 to 660 KB/s, so they say nothing about
+  KVM against WHPX.
+- A first try with all four at once was abandoned, not counted: the connection had
+  dropped to 3 to 25 KB/s.
+
+46. **WordPress's admin address redirected to itself** — **breaks** the app on every
+    host — *fixed on `fix/wordpress-admin-loop`*. Apache looked for `index.html`
+    first, and the fallback rule answered for it with the front page. Setup reported
+    ready because it checked only the sign-in page.
+
+### `kurukuru cp` on Linux
+
+On 2026-12-29, the same machine, `main` at `8b75cba`, two Ubuntu guests under KVM.
+Output is in `/srv/kurukuru/logs/apps-on-linux/`. Every check passed, 3 of 3:
+
+- A 50 MB file in and out, byte-identical, and between two guests in two steps.
+- Names with a space, a quote, `$`, `;` and accents, one starting with a dash, and
+  an empty file. A script kept its executable bit.
+- A folder in and out, with a hidden folder and a name with a space inside.
+- A file that is missing on either side, a folder without `-r`, a place the login may
+  not write, an unknown or stopped machine, and no machine named: each fails with an
+  error and a non-zero exit code.
+
 ## Guiding rule, and where it was applied
 
 The brief's rule was to prefer genuinely portable code over branching, and to
