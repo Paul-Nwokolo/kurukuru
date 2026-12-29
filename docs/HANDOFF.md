@@ -14,7 +14,7 @@ _Updated 2026-12-29, on the Linux laptop._
   `main` is over.
 - 0.1.5 users need 0.2.0 for a security fix (#7), and on Ubuntu for VMs being
   killed at logout (#10).
-- `main` has everything finished so far (pull requests #3 to #25). Start new work with
+- `main` has everything finished so far (pull requests #3 to #25, and #29 to #31). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
@@ -24,10 +24,10 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | The ready-made apps (`docker`, `postgresql`, `wordpress`, `kubernetes`) and `kurukuru cp`, on Linux | A small Kubernetes as a ready-made app |
-| Branch | `docs/apps-on-linux`, `docs/windows-stop-limits` | `feat/kubernetes-app` |
-| Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress as a ready-made app (#22) |
-| After that | LINUX_LAPTOP_TESTS items 5 to 7 | More systems to choose from (ROADMAP, After 0.2.0, item 2) |
+| Now | Whether the QEMU guest agent can stop a locked Windows guest, or one with unsaved work | A small Kubernetes as a ready-made app |
+| Branch | `feat/guest-agent` | `feat/kubernetes-app` |
+| Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8). The four ready-made apps and `kurukuru cp` work on Linux; found and fixed WordPress's admin address looping, which affects every host | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress as a ready-made app (#22) |
+| After that | LINUX_LAPTOP_TESTS items 5 to 7. Item 5 needs Windows Server media, item 6 a Windows 11 ISO and `swtpm` | More systems to choose from (ROADMAP, After 0.2.0, item 2) |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
 Shared by both, so keep edits small and pull first: this file, `CHANGELOG.md`,
