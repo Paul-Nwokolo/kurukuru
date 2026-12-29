@@ -20,7 +20,8 @@ Design decisions behind these changes are recorded in
 - **`certifi` 2026.10.19 or newer is now required**, for CVE-2026-144304 /
   GHSA-6q48-6c7w-9gw2 / PYSEC-2026-4320: older ones trust a root certificate whose
   intermediate keys were compromised. Kurukuru uses it when it downloads an image.
-  The built-in Debian and Fedora images are also checked against a checksum.
+  The built-in images are also checked by themselves: Ubuntu's against Canonical's
+  signature, Debian's and Fedora's against a checksum in Kurukuru.
 - Five Starlette advisories fixed only in its 1.x versions still do not reach
   Kurukuru. They were checked again for this release
   ([SECURITY](docs/SECURITY.md)).
