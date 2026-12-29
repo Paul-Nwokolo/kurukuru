@@ -4713,7 +4713,8 @@ user's settings win and their commands run after it.
 89 s, with the base image already downloaded, and 150 s with two machines
 installing while the test suite ran. WordPress 209 s with two machines installing.
 Kubernetes 22 minutes on a connection of 0.3 to 0.7 MB/s, nearly all of it
-downloading about 280 MB. Not run on Linux.
+downloading about 280 MB. On Linux with KVM all four work:
+[PORTABILITY](PORTABILITY.md#ready-made-apps-on-linux).
 
 ## 94. Kurukuru runs as a Microsoft Store package; what Smart App Control makes of it is not known
 
