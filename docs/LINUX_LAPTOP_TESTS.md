@@ -99,11 +99,8 @@ Kurukuru emits none of them. Run QEMU by hand with `swtpm` and the `ovmf`
 package's Secure Boot firmware. If Setup accepts the machine, that is a
 phase of its own and a feature no Windows host can offer.
 
-## 7. Smaller, if there is time
+## 7. Smaller checks: done on 2026-12-29
 
-- The base image's signed download on a second network (`kurukuru launch` with
-  an empty state directory; the log says `matches Canonical's signed checksum`).
-- Console in a headed browser and in Firefox, a non-US keyboard, Ctrl+Alt+Del,
-  fullscreen, and reconnecting.
-- Capacity inside a container with a memory limit: it reports the host's memory,
-  so it admits VMs the limit then kills (Q8).
+The signed download on a second network, the console in headed Chromium and Firefox,
+and capacity in a container. Results and three findings are in PORTABILITY.md,
+"Smaller checks after 0.3.0".

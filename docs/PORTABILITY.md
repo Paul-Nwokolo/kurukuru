@@ -1766,6 +1766,44 @@ and [`kurukuru cp`](#kurukuru-cp-on-linux) have their own sections above.
     program and was down for 67 s. The published 0.2.0 does it too. The same mistake
     as finding 27, in the check for the backend's own port.
 
+## Smaller checks after 0.3.0
+
+The same machine, on 2026-12-29, with the published 0.3.0 code and scratch installs.
+Scripts, screenshots and output are in `/srv/kurukuru/logs/item7/`.
+
+| Check | Measured | Verdict |
+|---|---|---|
+| Signed download on a second network | An empty state directory on a home network. The earlier download (0.2.0, item 3) used another network. 580 MB in about 9 minutes, `matches Canonical's signed checksum`, then the VM ran | **Pass**, one run |
+| Console in a headed browser | Chromium 156 and Mozilla's Firefox 162. A line with every US symbol, and Esc, F5, Tab and an arrow key, compared with what the guest's terminal read | **Pass**, 3 of 3 in each |
+| German keyboard | With a German keymap in the guest: `zyäöüß-/@\{€<`, right in full. With a US keymap in the guest, keys act by their position, so Z types `y` | **Pass**, 3 of 3 in each |
+| Ctrl+Alt+Del button | The guest restarts in 12 to 24 s and the console stays connected | **Pass** in both, Firefox with the fix of finding 48 |
+| Fullscreen | Typing works, and Esc leaves fullscreen with the console still open | **Pass**, except finding 49 in Chromium |
+| Reconnecting | After a restart of the backend: Chromium 2 of 3, Firefox **0 of 4**. It depends on how fast the backend is back | **Fails**, finding 48. With the fix, 3 of 3 in each |
+| Capacity in a container | Docker, limited to 1 GB and 1.5 CPUs: reports 3,915 MB and 4 CPUs | **Fails**, finding 50. With the fix, right |
+
+- **Keys follow their position, not their letter.** The guest needs the same keyboard
+  layout as the person typing, as on a real computer.
+- **How the browsers were run:** on a virtual display, with real key presses and clicks
+  sent to it, not on the desktop. Its simple window manager did not let Firefox go
+  fullscreen, so Firefox was told to skip that step. Ubuntu's own Firefox (a snap)
+  could not open that display and was not tested.
+- The line under the console says "Esc closes the console". That is only so when the
+  screen does not have the keyboard. After a click on it, Esc goes to the guest, as it
+  should. Only the wording is wrong.
+- **Not covered:** other layouts, dead keys, Wayland, LXD, and Podman.
+
+48. **The console gave up at its first retry** — **breaks** reconnecting after a restart
+    of the backend — *fixed in #40*. It should try three times over 4.5 s. The first
+    try asks for a ticket, and when nothing answered, that error ended it at once with
+    "Network Error". The Reconnect button always worked.
+49. **The first click after leaving fullscreen was lost** — **degrades** the console, Chromium only,
+    every time — *fixed in #40*. noVNC covers the page with an invisible element while
+    a button is down, and did not remove it because only the console panel was
+    fullscreen. Keys typed after that click were lost too.
+50. **Capacity ignored a container's limit** — **breaks** — *fixed in #39*. Q8 predicted
+    it from a systemd scope. In Docker, a 1.5 GB VM was allowed in a 1 GB container
+    and killed by the kernel when its guest filled 1.2 GB.
+
 ## Guiding rule, and where it was applied
 
 The brief's rule was to prefer genuinely portable code over branching, and to
