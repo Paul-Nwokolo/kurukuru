@@ -4911,6 +4911,25 @@ text beside it says which.
 **Not claimed:** other distributions, including the ones INSTALL-LINUX gives package
 names for; ARM; and software emulation as a way to run it day to day.
 
+## 100. Capacity counts a container's limit, not the computer's
+
+**Context.** Capacity (decision 9) came from psutil, which reports the whole computer.
+In a Docker container limited to 1 GB and 1.5 CPUs, `/api/host/capacity` said 3,915 MB
+and 4 CPUs. A 1.5 GB VM was allowed, started, and was killed by the kernel when its
+guest filled 1.2 GB. The guest had no warning and no shutdown.
+
+**Decision.** On Linux, read `memory.max` and `cpu.max` for this process's control group
+and every group above it, and use the smallest where it is below what psutil says. The
+memory held back for the host still comes off, so a container needs more than 2 GB
+before it can launch anything, unless `KURUKURU_HOST_RESERVE_MEMORY_BYTES` is lowered.
+
+**CPUs are rounded up.** 1.5 CPUs run two vCPUs, only slower. Too little memory kills a
+VM, while too little CPU does not.
+
+**Not covered:** cgroup v1, a CPU list without a quota (`taskset`, `--cpuset-cpus`), and
+memory that other programs in the same container use. No file, or one that cannot be
+read, means no limit, as before.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on

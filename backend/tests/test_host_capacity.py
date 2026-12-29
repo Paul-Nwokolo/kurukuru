@@ -16,6 +16,7 @@ import pytest
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
+from kurukuru import host_capacity
 from kurukuru.config import Settings
 from kurukuru.host_capacity import compute_capacity, get_capacity, invalidate_cache
 from kurukuru.models import Instance, InstanceStatus
@@ -51,6 +52,25 @@ def fake_host(cpus=8, total_mb=16384, available_mb=8192, free_gb=500):
         patch("kurukuru.host_capacity.psutil.virtual_memory", return_value=vm),
         patch("kurukuru.host_capacity._disk_free_bytes", return_value=(1000 * _GB, free_gb * _GB)),
     )
+
+
+@pytest.fixture(autouse=True)
+def no_container(monkeypatch, tmp_path):
+    """These tests describe their own host, whatever they are run inside."""
+    monkeypatch.setattr(host_capacity, "_CGROUP_SELF", tmp_path / "not-linux")
+
+
+def container(monkeypatch, tmp_path, own, limits):
+    """Describe a control group: its path, and the limit files under it."""
+    root = tmp_path / "cgroup"
+    for path, value in limits.items():
+        file = root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(value + "\n")
+    root.mkdir(exist_ok=True)
+    (tmp_path / "self").write_text(f"0::{own}\n")
+    monkeypatch.setattr(host_capacity, "_CGROUP_SELF", tmp_path / "self")
+    monkeypatch.setattr(host_capacity, "_CGROUP_ROOT", root)
 
 
 def capacity(session, settings, **host):
@@ -178,6 +198,43 @@ def test_unreadable_disk_degrades(session, settings):
     with a, b, patch("kurukuru.host_capacity._disk_free_bytes", side_effect=OSError("no")):
         cap = compute_capacity(session, settings)
     assert cap.degraded is True
+
+
+# --------------------------------------------------------------------------- #
+# Inside a container
+# --------------------------------------------------------------------------- #
+def test_a_container_limit_replaces_the_machine_total(session, settings, monkeypatch, tmp_path):
+    container(monkeypatch, tmp_path, "/", {
+        "memory.max": str(4 * _GB), "cpu.max": "150000 100000",
+    })
+    cap = capacity(session, settings, cpus=8, total_mb=16384, available_mb=8192)
+    assert cap.memory_mb.total == 4096
+    assert cap.memory_mb.allocatable == 2048  # the reserve still comes off
+    assert cap.memory_available_mb == 4096
+    assert cap.cpu.total == 2  # 1.5, rounded up
+    assert cap.cpu.max_per_instance == 2
+
+
+def test_the_smallest_limit_above_this_process_wins(session, settings, monkeypatch, tmp_path):
+    container(monkeypatch, tmp_path, "/outer/inner", {
+        "outer/memory.max": str(3 * _GB), "outer/cpu.max": "max 100000",
+        "outer/inner/memory.max": str(6 * _GB), "outer/inner/cpu.max": "400000 100000",
+    })
+    cap = capacity(session, settings, cpus=8, total_mb=16384)
+    assert (cap.memory_mb.total, cap.cpu.total) == (3072, 4)
+
+
+@pytest.mark.parametrize("limits", [
+    {},  # an ordinary host: the root group has neither file
+    {"memory.max": "max", "cpu.max": "max 100000"},
+    {"memory.max": str(64 * _GB), "cpu.max": "3200000 100000"},  # more than there is
+    {"memory.max": "nonsense", "cpu.max": ""},
+])
+def test_no_useful_limit_leaves_the_machine_total(session, settings, monkeypatch, tmp_path, limits):
+    container(monkeypatch, tmp_path, "/", limits)
+    cap = capacity(session, settings, cpus=8, total_mb=16384)
+    assert (cap.memory_mb.total, cap.cpu.total) == (16384, 8)
+    assert cap.degraded is False
 
 
 # --------------------------------------------------------------------------- #
