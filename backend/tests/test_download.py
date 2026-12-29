@@ -148,3 +148,49 @@ def test_a_size_that_is_refused_stops_it(web, tmp_path):
     with pytest.raises(ValueError):
         fetch(tmp_path / "f", check_size=limit)
     assert len(web.requests) == 1
+
+
+def test_a_server_that_continues_from_somewhere_else_is_not_believed(web, tmp_path):
+    plain = web.answer
+
+    def elsewhere(request):
+        response = plain(request)
+        web.gives = 10**9
+        if response.status_code == 206:
+            end = len(DATA) - 1
+            return httpx.Response(
+                206, headers={"content-range": f"bytes 100-{end}/{len(DATA)}"},
+                stream=httpx.ByteStream(DATA[100:]))
+        return response
+
+    web.answer = elsewhere
+    _, digest = fetch(tmp_path / "f")
+    assert (tmp_path / "f").read_bytes() == DATA
+    assert digest == hashlib.sha256(DATA).hexdigest()
+    assert [r.headers.get("range") for r in web.requests] == [None, "bytes=30000-", None]
+
+
+def test_a_server_that_always_does_that_does_not_keep_it_trying_for_ever(web, tmp_path):
+    plain = web.answer
+
+    def elsewhere(request):
+        response = plain(request)
+        if response.status_code == 206:
+            response.headers["content-range"] = f"bytes 100-200/{len(DATA)}"
+        return response
+
+    web.answer = elsewhere
+    with pytest.raises(httpx.TransportError):
+        fetch(tmp_path / "f")
+    assert len(web.requests) < 10
+
+
+def test_a_size_the_server_never_declared_is_still_limited(web, tmp_path):
+    def limit(size):
+        if size > 50_000:
+            raise ValueError("too big")
+
+    web.answer = lambda request: httpx.Response(200, stream=httpx.ByteStream(DATA))
+    with pytest.raises(ValueError):
+        fetch(tmp_path / "f", check_size=limit)
+    assert (tmp_path / "f").stat().st_size <= 50_000

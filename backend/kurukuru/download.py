@@ -47,6 +47,7 @@ def download(
     received = total = 0
     validator = None
     failures = 0
+    may_continue = True
     limits = httpx.Timeout(min(timeout, _STALLED_SECONDS), connect=30.0)
 
     with target.open("wb") as fh:
@@ -54,7 +55,7 @@ def download(
             before = received
             response = None
             headers = {}
-            if received:
+            if received and may_continue:
                 headers = {"Range": f"bytes={received}-"}
                 if validator:
                     headers["If-Range"] = validator
@@ -64,6 +65,11 @@ def download(
                 ) as response:
                     response.raise_for_status()
                     if received and not _continues(response, received, total):
+                        if response.status_code == 206:
+                            # Some other part of the file, so of no use even as
+                            # its start. Ask for all of it from here on.
+                            may_continue = False
+                            continue
                         logger.info("%s cannot be continued; starting again", url)
                         fh.seek(0)
                         fh.truncate()
