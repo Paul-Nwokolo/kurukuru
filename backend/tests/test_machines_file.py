@@ -1,4 +1,4 @@
-"""``kurukuru up`` and ``down``: several machines from one file (DECISIONS #97)."""
+"""``kurukuru up`` and ``down``: several machines from one file (DECISIONS #98)."""
 
 from __future__ import annotations
 

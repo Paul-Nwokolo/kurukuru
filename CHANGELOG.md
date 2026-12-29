@@ -15,6 +15,10 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
+- **Several machines from one file.** Describe them in `kurukuru.yaml`, and
+  `kurukuru up` launches them, opens their ports and waits until they are ready.
+  They reach each other by name. `kurukuru down` stops them
+  ([DECISIONS #98](docs/DECISIONS.md)).
 - **Debian 13 and Fedora 45**, beside Ubuntu: pick one in the launch form, or
   `kurukuru launch NAME --image debian`. Each is downloaded by the first launch
   from it and checked against a checksum built into Kurukuru. Ready-made apps

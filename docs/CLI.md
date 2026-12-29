@@ -533,6 +533,49 @@ attached; a running one gets exit 5 with that explanation.
 
 `restore` confirms by default, same as above and for the same reason.
 
+### Several machines from one file
+
+#### `kurukuru up [FILE]` · `kurukuru down [FILE]`
+
+Describe the machines in `kurukuru.yaml`:
+
+```yaml
+machines:
+  db:
+    app: postgresql
+  web:
+    image: debian
+    memory: 2G
+    user-data: web.yaml       # beside this file
+    ports:
+      - 8080:80               # this computer : the machine
+```
+
+```bash
+kurukuru up                   # launch what is missing, start what is stopped, wait until ready
+kurukuru down                 # stop them; they keep their disks
+kurukuru down --remove        # destroy them, after asking
+```
+
+| Setting | Meaning |
+|---|---|
+| `image`, `app`, `preset`, `cpus`, `memory`, `disk` | As the options of `launch` |
+| `user-data` | A cloud-config file, looked for beside this one |
+| `ports` | `HERE:THERE`, and `/udp` for UDP. A list |
+
+- **Running `up` again is safe.** A machine that exists is left alone, even if the
+  file has changed; `up` says which setting differs. Remove the machine to have it
+  made again.
+- **The machines get a project of their own**, named after the folder unless the
+  file has a `project:` line. `down` touches nothing outside it.
+- **They reach each other by name, through this computer.** `web` above connects to
+  `db`, port 5432, which is the port PostgreSQL has *here*. A port the other machine
+  has not opened with `ports` or its app cannot be reached. The names are given when
+  a machine is made, so one added to the file later is known only to those made
+  with it or after it.
+- They are all launched at once. Something that needs another machine has to wait
+  for it.
+
 ### Images and boot media
 
 ```bash

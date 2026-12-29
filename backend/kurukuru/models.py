@@ -1271,7 +1271,7 @@ class InstanceCreate(InstanceBase):
     #: A ready-made app to set up on first boot; see ``GET /apps``.
     app: str | None = None
     #: Names of other machines this one can use as hostnames. Each leads to this
-    #: computer, where the other's port forwards are (DECISIONS #97).
+    #: computer, where the other's port forwards are (DECISIONS #98).
     peers: list[str] | None = Field(default=None, max_length=64)
 
     @field_validator("peers")

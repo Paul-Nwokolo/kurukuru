@@ -4,7 +4,7 @@
 Everything here is made of calls any client could make: launch, start, forward,
 stop, terminate. The file is not kept anywhere, so what exists is always what
 ``ls`` says, and running ``up`` again only fills in what is missing
-(DECISIONS #97).
+(DECISIONS #98).
 
 A file's machines live in a project of their own. That is what lets ``down``
 stop or remove "the machines in this file" without ever meaning one of the same
