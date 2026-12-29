@@ -52,6 +52,8 @@ Design decisions behind these changes are recorded in
   Windows 10.
 - **Machines launched at the same moment could be given the same ports**, and the
   second one failed to boot.
+- **An image download that is cut off carries on from where it stopped**, instead
+  of failing the launch and starting from nothing the next time.
 - **Machines launched together on a new install each downloaded the base image**,
   into the same file.
 - **A date or number that cannot be read in user-data, such as `2026-13-45`, or

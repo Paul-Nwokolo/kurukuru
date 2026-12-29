@@ -315,7 +315,7 @@ def test_fetch_rejects_a_declared_size_over_the_cap(tmp_path, monkeypatch):
         def raise_for_status(self):
             return None
 
-        def iter_bytes(self, _size):
+        def iter_bytes(self, _size=None):
             yield b""
 
     class _Stream:
@@ -350,7 +350,7 @@ def test_fetch_rejects_a_checksum_mismatch_and_leaves_nothing_behind(tmp_path, m
         def raise_for_status(self):
             return None
 
-        def iter_bytes(self, _size):
+        def iter_bytes(self, _size=None):
             yield payload
 
     class _Stream:
@@ -388,7 +388,7 @@ def test_fetch_accepts_a_matching_checksum(tmp_path, monkeypatch):
         def raise_for_status(self):
             return None
 
-        def iter_bytes(self, _size):
+        def iter_bytes(self, _size=None):
             yield payload
 
     class _Stream:
