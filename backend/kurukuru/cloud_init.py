@@ -87,6 +87,24 @@ def build_config(
     }
 
 
+#: Where QEMU's user-mode network puts this computer, as seen from a guest.
+_HOST_SEEN_FROM_GUEST = "10.0.2.2"
+
+
+def _name_peers(peers: list[str]) -> str:
+    """A command that makes other machines' names mean this computer.
+
+    Guests have no network in common; what they share is the way to the host,
+    where each one's forwarded ports are. At every boot, and only if missing, so
+    a person's own edit of the file stays.
+    """
+    return "; ".join(
+        # Not ``grep -w``, to which the db in my-db is a word.
+        f"grep -qE '[[:space:]]{name}([[:space:]]|$)' /etc/hosts || echo '{_HOST_SEEN_FROM_GUEST} {name}' >> /etc/hosts"
+        for name in peers
+    )
+
+
 def render_user_data(
     instance_name: str,
     settings: Settings | None = None,
@@ -94,6 +112,7 @@ def render_user_data(
     custom_user_data: str | None = None,
     vm_user: str | None = None,
     app: App | None = None,
+    peers: list[str] | None = None,
 ) -> str:
     """Return the complete ``#cloud-config`` document as text (no I/O).
 
@@ -106,6 +125,8 @@ def render_user_data(
     config = build_config(
         instance_name, settings, public_keys=public_keys, vm_user=vm_user
     )
+    if peers:
+        config["bootcmd"] = [_name_peers(peers)]
     if app is not None:
         # Under the user's own, so theirs has the last word and runs after it.
         config = merge_cloud_config(
@@ -128,6 +149,7 @@ def build_cloud_init(
     custom_user_data: str | None = None,
     vm_user: str | None = None,
     app: App | None = None,
+    peers: list[str] | None = None,
 ) -> Path:
     """Render the cloud-config for ``instance_name`` to a YAML file and return its path.
 
@@ -141,6 +163,7 @@ def build_cloud_init(
         custom_user_data=custom_user_data,
         vm_user=vm_user,
         app=app,
+        peers=peers,
     )
 
     target_dir = _cloud_init_dir(settings)

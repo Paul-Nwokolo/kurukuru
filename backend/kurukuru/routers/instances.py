@@ -1121,6 +1121,7 @@ def _provision_job(instance_id: str) -> None:
                     # they stay the same value after the setting changes.
                     vm_user=instance.ssh_user,
                     app=get_app(instance.app) if instance.app else None,
+                    peers=(instance.peers or "").split(),
                 )
             except NoUsableKeysError as exc:
                 # Every selected key was deleted before we got here. Booting a
@@ -1632,6 +1633,7 @@ def create_instance(
         ssh_user=settings.default_vm_user,
         app=app.id if app is not None else None,
         app_state=AppState.INSTALLING.value if app is not None else None,
+        peers=" ".join(payload.peers) if payload.peers else None,
     )
     session.add(instance)
     session.commit()
