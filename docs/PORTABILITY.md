@@ -1664,6 +1664,39 @@ that machine, in `/srv/kurukuru/logs/0.2.0/windows/`.
     unsaved work open does not finish — **breaks** the clean shutdown, *not fixed*.
     Both are killed when the wait runs out: DECISIONS #95 has the measurements.
     Unlock the guest and save its work, or shut it down from inside, first.
+    The QEMU guest agent would solve it, measured below, but Kurukuru does not use
+    it yet.
+
+### The QEMU guest agent, for a Windows guest that will not shut down
+
+On 2026-12-29, the same machine and Windows 10 22H2 guest as above, in throwaway
+copies started by a test script, not by Kurukuru. **Kurukuru does not use the guest
+agent**; this is whether it would help with finding 45. It would.
+
+The agent is a service inside the guest, asked over a virtual serial port. Version
+110.2.3 came from `virtio-win-guest-tools.exe`, which also has the driver for that
+port. Each run asked it once to shut down (`guest-shutdown`).
+
+| Guest | Result | With the power button only (DECISIONS #95) |
+|---|---|---|
+| Idle, display off | Off by itself, 3 of 3 (16, 33, 56 s) | Off by itself, 3 of 3 |
+| **Locked**, display off | **Off by itself, 3 of 3** (7, 7, 32 s) | Killed, 3 of 3 |
+| **Notepad with unsaved text** | **Off by itself, 3 of 3** (16, 18, 55 s) | Killed, 3 of 3 |
+| Locked, after two presses and 32 s | Off 7 s after asking, 1 of 1 | |
+| Unsaved text, after two presses and 32 s | Off 13 s after asking, 1 of 1 | |
+
+- Windows recorded a clean shutdown every time, with no event 41 or 6008.
+- **The unsaved text is lost.** The agent forces programs to close. It is lost today
+  too, when the guest is killed; what changes is that Windows shuts down properly.
+- **The long times are from three guests stopping at once** on this laptop. With one
+  or two, it took 7 to 13 s.
+- **The next start is a full boot**, not Fast Startup's quicker resume (boot type 0).
+- **Installing it** took 37 s, silently and without a restart, from a 30 MB download.
+  It needs an administrator in the guest. Windows reports that installer as not
+  signed.
+- **Not counted:** one locked run whose script failed before the stop, and one whose
+  screenshot did not show the lock screen. Both were replaced.
+- **Not covered:** WHPX, Windows Server, Linux guests, and a real logout or reboot.
 
 ### Ready-made apps on Linux
 

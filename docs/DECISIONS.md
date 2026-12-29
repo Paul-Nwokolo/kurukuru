@@ -4806,7 +4806,9 @@ the same guest with this change:
 A locked Windows ignores the power button however often it is pressed. With unsaved
 work it stops at "This app is preventing shutdown" and waits for somebody to choose
 "Shut down anyway". Neither is solved here. The QEMU guest agent, which asks Windows from
-the inside, is the likely way, and needs installing in the guest.
+the inside, is the likely way, and needs installing in the guest. Measured since, outside
+Kurukuru: it shut down both, 3 of 3 each (PORTABILITY.md, "The QEMU guest agent"). Not
+built yet; ROADMAP.md has the proposal.
 
 **Not measured:** WHPX and Windows Server.
 

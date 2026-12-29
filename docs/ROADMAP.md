@@ -82,6 +82,22 @@ question it waited for, which rules to check against, is answered in
 subscriber that stops reading: it is disconnected 200 events behind, and picks up
 from the table ([DECISIONS #91](DECISIONS.md)).
 
+### Asking a Windows guest to shut down through the QEMU guest agent
+
+**The idea.** A locked Windows guest, or one with unsaved work, ignores the power
+button and is killed. The guest agent shut down both cleanly, 3 of 3 each
+([PORTABILITY.md](PORTABILITY.md)).
+
+**Proposed.** Give Windows guests the agent's serial port. On a stop, press the power
+button twice as now, and ask the agent only if the guest is still up some seconds
+later. An ordinary stop, and a guest without the agent, then behave as they do today.
+
+**To settle first.** Each guest needs the agent installed by hand, so the docs and
+the instance page must say so. It adds a device to existing Windows guests. The
+channel lets whoever can open it run commands in the guest as the system account, so
+it must be closed to other accounts on the computer, on Windows hosts too. WHPX is
+not measured.
+
 ### Linked clones
 
 **The idea.** `qemu-img create -b base.qcow2 overlay.qcow2` so a clone is an

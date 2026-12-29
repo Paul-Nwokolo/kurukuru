@@ -6,7 +6,7 @@ they share. Read it first. Before stopping, rewrite it (do not append) and push.
 
 **This repository is public: no names, addresses, passwords or tokens.**
 
-_Updated 2026-12-29, on the Windows laptop._
+_Updated 2026-12-29, on the Linux laptop._
 
 ## Now
 
@@ -14,7 +14,7 @@ _Updated 2026-12-29, on the Windows laptop._
   `main` is over.
 - 0.1.5 users need 0.2.0 for a security fix (#7), and on Ubuntu for VMs being
   killed at logout (#10).
-- `main` has everything finished so far (pull requests #3 to #25, and #29 to #31). Start new work with
+- `main` has everything finished so far (pull requests #3 to #31). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
@@ -25,11 +25,9 @@ announcement and its videos will point at it. The list is closed: after these,
 only fixes. Nobody tags or releases it but the maintainer.
 
 1. Debian and Fedora beside Ubuntu, downloaded and verified. _Windows laptop_, done
-   there: #26, waiting to be merged.
-2. Several machines described in one file. _Windows laptop_, done there: the pull
-   request from `feat/machines-file`, waiting to be merged. Between the two is a fix
-   from `fix/reserved-ports`: other ports are used when Windows has reserved ours.
-   They are a stack, so they merge in that order.
+   there: #26, merged.
+2. Several machines described in one file. _Windows laptop_, done there: #28, merged,
+   with a fix before it (#27): other ports are used when Windows has reserved ours.
 3. Linux as a supported host. _Linux laptop_, see below.
 4. ~~The Windows guest that ignores a stop~~ (#24), done.
 
@@ -47,8 +45,7 @@ write results in PORTABILITY.md under "0.3.0 on bare metal", and fix what breaks
    distribution and version. If something above fails and cannot be fixed, say
    that here and leave the claim out.
 
-Also, from `feat/machines-file`, which contains all three (none of it has run on
-KVM yet):
+Also, from `main` (none of it has run on KVM yet):
 
 - `kurukuru launch NAME --image debian --wait`, then `--image fedora`: SSH,
   `cloud-init status --long`, `sudo`, one package installed, a stop and a start.
@@ -61,8 +58,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Whether the QEMU guest agent can stop a locked Windows guest, or one with unsaved work | Nothing being built. Getting ready for the launch: accounts, pictures, videos |
-| Branch | `feat/guest-agent` | `feat/more-systems`, `fix/reserved-ports`, `feat/machines-file` |
+| Now | Nothing claimed. Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Nothing being built. Getting ready for the launch: accounts, pictures, videos |
+| Branch | `docs/guest-agent` | `feat/more-systems`, `fix/reserved-ports`, `feat/machines-file` |
 | Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8). The four ready-made apps and `kurukuru cp` work on Linux; found and fixed WordPress's admin address looping, which affects every host | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress (#22) and a small Kubernetes (#23) as ready-made apps |
 | After that | LINUX_LAPTOP_TESTS items 5 to 7. Item 5 needs Windows Server media, item 6 a Windows 11 ISO and `swtpm` | Fixes for whatever the 0.3.0 tests find |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
