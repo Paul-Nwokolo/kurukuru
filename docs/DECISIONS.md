@@ -4892,6 +4892,23 @@ Fedora machine from one file. Debian used the database by its name, Fedora opene
 page by its name, and this computer opened it too. All of that worked again after `down`
 and `up`. A second `up` with everything running took 0.7 s and changed nothing.
 
+## 99. Linux is supported, and that means Ubuntu 26.04 with KVM
+
+**Context.** Until now one real machine was not taken as enough to claim Linux
+(decision 74 kept the classifier off PyPI for it).
+
+**Decision.** Claim what was run, by name: Ubuntu 26.04 on x86-64, with KVM and
+Ubuntu's QEMU 10.2.1. It is still one computer, and every page that makes the claim
+says so. What changed is what has been run on it: a pipx install as the service,
+logout and reboot, an upgrade with a VM running, and everything new in 0.3.0
+(PORTABILITY.md, "0.2.0" and "0.3.0 on bare metal").
+
+**The PyPI classifier says "Linux"**, because there is none for a distribution. The
+text beside it says which.
+
+**Not claimed:** other distributions, including the ones INSTALL-LINUX gives package
+names for; ARM; and software emulation as a way to run it day to day.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on

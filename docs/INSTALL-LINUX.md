@@ -1,12 +1,10 @@
 # Installing Kurukuru on Linux
 
-> **Linux is not a supported platform yet.** This is a packaging milestone:
-> Kurukuru installs on Linux as a Python package, runs its backend as a
-> systemd user service, and serves the dashboard. It has been tested on one
-> bare-metal machine, running Ubuntu with KVM. A real logout and a real reboot
-> shut VMs down cleanly there once each, with [the longer limit Ubuntu
-> needs](#time-for-vms-to-shut-down). Treat it as unproven elsewhere. [What has and has not been verified](#what-has-and-has-not-been-verified)
-> is at the end, item by item.
+> **Supported: Ubuntu 26.04 with KVM, on x86-64.** That is what has been tested, on
+> one computer, with Ubuntu's own QEMU 10.2.1. On Ubuntu, accept [the longer limit VMs
+> need to shut down](#time-for-vms-to-shut-down) at logout. Other distributions may
+> work; none has run a VM with this package under KVM. [What has and has not been
+> verified](#what-has-and-has-not-been-verified) is at the end, item by item.
 
 ## Requirements
 
@@ -32,8 +30,8 @@ the Windows installer bundles it: [DECISIONS.md](DECISIONS.md) #70.)
 | openSUSE | `sudo zypper install qemu-x86 qemu-tools` |
 | RHEL, Rocky, Alma | Their `qemu-kvm` installs `/usr/libexec/qemu-kvm` and no `qemu-system-x86_64`. Kurukuru has not been tested with it; you need an upstream build, pointed at with `KURUKURU_QEMU_SYSTEM_BINARY` and `KURUKURU_QEMU_IMG_BINARY` |
 
-Only the Ubuntu line has actually been installed from (Ubuntu 24.04, QEMU
-8.2.2). The others are each distribution's documented package names, not
+Only the Ubuntu line has actually been installed from (Ubuntu 24.04 with QEMU
+8.2.2, and 26.04 with 10.2.1). The others are each distribution's documented package names, not
 tested installs. `kurukuru doctor` prints the right line for the machine it
 runs on.
 
@@ -280,12 +278,13 @@ Database backups live inside that directory, so removing it removes them too.
 | `loginctl enable-linger` needs root | WSL2 | Yes — without sudo it fails ("No such device or address") |
 | Lingering keeps the service running after the last session ends | WSL2 | **Not establishable under WSL**: WSL stops the whole distribution when the last window closes, with or without lingering. Needs a real machine |
 | A VM launched under KVM from this install: SSH, console, stop, start, snapshot, restore, terminate | Bare metal, Ubuntu, QEMU 10.2.1, pipx install of the wheel, started with `kurukuru serve` and as the systemd service | Yes, one full run with `serve` and three as the service — [PORTABILITY](PORTABILITY.md#020-on-bare-metal). |
+| Upgrade from 0.2.0 on PyPI, with a VM running, to a wheel built from `main` | Bare metal, Ubuntu 26.04.1, pipx, systemd service | Yes, 2 of 2: same QEMU process, files and keys kept — [PORTABILITY](PORTABILITY.md#030-on-bare-metal) |
+| Debian 13 and Fedora 45 guests, `kurukuru up`, `events --follow`, ready-made apps, `cp` | Bare metal, Ubuntu 26.04.1, KVM, from a checkout | Yes — [PORTABILITY](PORTABILITY.md#030-on-bare-metal) |
 
 ### Open questions — need a host with `/dev/kvm`
 
 *Answered on bare metal in Phase 19: see the [scorecard](PORTABILITY.md#phase-19--the-kvm-scorecard-on-bare-metal).
-Linux is still not claimed as working. A VM has since been launched from a
-pipx install. The list is kept as it was asked.*
+The list is kept as it was asked.*
 
 WSL2 cannot answer these honestly (nested virtualization under Hyper-V is
 unreliable, its networking is NAT'd, and it has no display path), so they are

@@ -52,7 +52,8 @@ CONTRIBUTING.md has the reasoning. In short:
 - **At least three runs** before calling something intermittent fixed.
 - **Say what was measured and where.** WSL and TCG results are not bare-metal or
   KVM results, and the docs label them.
-- **Do not claim support that has not been shown.** Linux is not claimed yet.
+- **Do not claim support that has not been shown.** Linux means Ubuntu 26.04 with
+  KVM, and nothing else yet (DECISIONS #99).
 - Schema changes: add the column to `_ADDED_COLUMNS` in `database.py` as well as
   to the model.
 - A route is private unless it is listed in `security.PUBLIC_ROUTES`.

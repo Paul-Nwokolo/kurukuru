@@ -1734,6 +1734,38 @@ Output is in `/srv/kurukuru/logs/apps-on-linux/`. Every check passed, 3 of 3:
   not write, an unknown or stopped machine, and no machine named: each fails with an
   error and a non-zero exit code.
 
+## 0.3.0 on bare metal
+
+The same machine: Ubuntu 26.04.1, kernel 7.0, KVM, QEMU 10.2.1, Python 3.14.4, on
+2026-12-29, with `main` at `fb08a0c`, before the version was raised. Scripts and
+output are in `/srv/kurukuru/logs/0.3.0/`. [Ready-made apps](#ready-made-apps-on-linux)
+and [`kurukuru cp`](#kurukuru-cp-on-linux) have their own sections above.
+
+| Test | Measured | Verdict |
+|---|---|---|
+| Debian 13 and Fedora 45 guests | SSH, cloud-init, `sudo`, a package installed, a clean stop, a start with the file still there, no failed units. Ready 13 and 15 s after launch once downloaded | **Pass**, one full run each |
+| `kurukuru up` with three machines | PostgreSQL on Ubuntu, nginx on Debian, and Fedora. Debian used the database by name, Fedora and this computer opened the web page. The same after `down` and `up`, with the first row still there | **Pass**, one run |
+| `up` again, and with a changed setting | Took 0.3 s, same QEMU processes. The changed setting was named and left alone | **Pass** |
+| `down --remove` | Refused without an answer (exit 2). With `--yes`, all three gone, and the two machines outside the file untouched | **Pass** |
+| `kurukuru events --follow` | Every event once, in order, within a second, including one from while the backend was stopped. `--kind`, one machine, Ctrl-C and an unknown name behave as documented | **Pass**, 3 of 3 **with the fix of finding 47** |
+| 0.2.0 from PyPI, upgraded with a VM running | `pipx install --force` of a wheel from `main`, then `kurukuru service install`. Same QEMU process and guest boot, its file and SSH key kept. Stop, snapshot and start worked afterwards. The backend answered 2 to 3 s after the second command | **Pass**, 2 of 2; the second with the fix of finding 47 and a connection held open |
+
+- **Fedora's cloud-init says "Failed to set the hostname"**, on 3 of 5 launches
+  looked at. It asks before the service that sets it is up. The name was right in
+  every one, so nothing was changed.
+- **The first Debian run failed three checks, and they were the test's fault:** it
+  did not wait for cloud-init. For a plain launch `--wait` means SSH answers.
+- `up` prints "Launching db" for a machine that is already running. Only the wording
+  is wrong.
+- **Not covered:** any other distribution or computer, ARM, and `up` on more than
+  three machines.
+
+47. **The backend refused to start while old connections faded** — **breaks** a
+    restart or upgrade for up to a minute — *fixed in #34*. With `events --follow`
+    connected at a restart, `serve` took its own leftover connections for another
+    program and was down for 67 s. The published 0.2.0 does it too. The same mistake
+    as finding 27, in the check for the backend's own port.
+
 ## Guiding rule, and where it was applied
 
 The brief's rule was to prefer genuinely portable code over branching, and to
