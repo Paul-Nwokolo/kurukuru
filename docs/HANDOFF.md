@@ -17,7 +17,7 @@ _Updated 2026-12-29, on the Linux laptop._
   and the maintainer says when there is enough for a release.
 - 0.1.5 users need 0.2.0 or newer for a security fix (#7), and on Ubuntu for VMs being
   killed at logout (#10).
-- `main` has everything finished so far (pull requests #3 to #37). Start new work with
+- `main` has everything finished so far (pull requests #3 to #41). Start new work with
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
@@ -46,8 +46,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing claimed. LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found, fixes waiting in #39 (a container's memory limit) and #40 (the browser console, on every host). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Launch videos and the Microsoft Store package |
-| Branch | `fix/capacity-in-a-container` (#39), `fix/console-reconnect` (#40), `docs/smaller-linux-checks` | none |
+| Now | Nothing claimed. LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found and fixed, in #39 (a container's memory limit) and #40 (the browser console, on every host; not yet tried on Windows). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Launch videos and the Microsoft Store package |
+| Branch | none | none |
 | Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8). The four ready-made apps and `kurukuru cp` work on Linux; found and fixed WordPress's admin address looping, which affects every host | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 and 0.3.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress (#22) and a small Kubernetes (#23) as ready-made apps |
 | After that | LINUX_LAPTOP_TESTS items 5 and 6. Item 5 needs Windows Server media, item 6 a Windows 11 ISO and `swtpm` | Fixes for whatever people report on 0.3.0 |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
