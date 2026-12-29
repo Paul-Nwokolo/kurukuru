@@ -46,6 +46,11 @@ interface ConsoleModalProps {
  *  having to notice the drop and click something. */
 const AUTO_RECONNECT_LIMIT = 3
 const AUTO_RECONNECT_DELAY_MS = 1500
+/** How long to keep trying while the backend does not answer at all: it is most
+ *  likely restarting, which took 4.3 to 5.3 s when measured on Windows. A time
+ *  and not a number of tries, because a refused connection there fails at once
+ *  in Chrome and after about 2 s in Firefox. */
+const NO_ANSWER_LIMIT_MS = 15_000
 
 export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
   const screenRef = useRef<HTMLDivElement>(null)
@@ -63,6 +68,8 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
   const instanceRef = useRef(instance)
   instanceRef.current = instance
   const autoReconnectCountRef = useRef(0)
+  // When the backend stopped answering, or null while it answers.
+  const noAnswerSinceRef = useRef<number | null>(null)
 
   const [phase, setPhase] = useState<Phase>('connecting')
   const [detail, setDetail] = useState<string | null>(null)
@@ -92,14 +99,13 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
       autoReconnectCountRef.current = 0 // a real connection earns a fresh budget
       rfb?.focus() // otherwise keystrokes go to the page, not the guest
     }
-    const retryLater = (): boolean => {
+    const retryLater = (allowed: boolean): boolean => {
       // The backend agreeing the instance is still Running is what makes this
       // worth retrying automatically rather than dumping the user on a manual
       // button: a genuine stop/terminate/error already shows up as a status
       // other than Running, and those should not auto-retry into a wall.
       const stillRunning = instanceRef.current?.status === 'Running'
-      if (stillRunning && autoReconnectCountRef.current < AUTO_RECONNECT_LIMIT) {
-        autoReconnectCountRef.current += 1
+      if (stillRunning && allowed) {
         setPhase('connecting')
         setDetail('Reconnecting…')
         reconnectTimer = window.setTimeout(() => {
@@ -110,7 +116,8 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
       return false
     }
     const onDisconnect = () => {
-      if (retryLater()) return
+      autoReconnectCountRef.current += 1
+      if (retryLater(autoReconnectCountRef.current <= AUTO_RECONNECT_LIMIT)) return
       setPhase('disconnected')
       setDetail(explainClose(closeInfoRef.current))
     }
@@ -143,12 +150,16 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
         // No status means nothing answered: the backend is most likely still
         // restarting, which is what dropped the console in the first place. A
         // refusal has a status, and asking again would not change it.
-        if (apiErrorStatus(err) === undefined && retryLater()) return
+        if (apiErrorStatus(err) === undefined) {
+          noAnswerSinceRef.current ??= Date.now()
+          if (retryLater(Date.now() - noAnswerSinceRef.current < NO_ANSWER_LIMIT_MS)) return
+        }
         setPhase('disconnected')
         setDetail(apiErrorMessage(err))
         return
       }
       if (cancelled) return
+      noAnswerSinceRef.current = null
 
       let attempt
       try {
@@ -214,7 +225,10 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
   // A manual close/reopen of the modal should not carry a stale auto-retry
   // budget into the next session's first disconnect.
   useEffect(() => {
-    if (!instanceId) autoReconnectCountRef.current = 0
+    if (!instanceId) {
+      autoReconnectCountRef.current = 0
+      noAnswerSinceRef.current = null
+    }
   }, [instanceId])
 
   // Esc closes the console — but only when not fullscreen, where the browser
@@ -317,7 +331,13 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
                     intent="primary"
                     icon={RefreshCw}
                     className="mt-1"
-                    onClick={() => setAttempt((n) => n + 1)}
+                    onClick={() => {
+                      // Asked for by hand, so it gets the full time again: the
+                      // backend may be starting right now.
+                      autoReconnectCountRef.current = 0
+                      noAnswerSinceRef.current = null
+                      setAttempt((n) => n + 1)
+                    }}
                   >
                     Reconnect
                   </Button>

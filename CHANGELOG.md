@@ -17,7 +17,8 @@ Design decisions behind these changes are recorded in
 
 - **The console comes back by itself after a restart of Kurukuru that takes a few
   seconds.** It was meant to try three times, but stopped at the first try when
-  nothing answered yet, and showed "Network Error" with a Reconnect button.
+  nothing answered yet, and showed "Network Error" with a Reconnect button. Now it
+  keeps trying for about 15 seconds.
 - **The first click after leaving fullscreen in the console reaches the guest again.**
   In Chromium it was lost, and the keys typed after it too.
 - **In a container with a memory or CPU limit, Kurukuru now counts the limit** instead
