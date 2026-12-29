@@ -32,5 +32,6 @@ rich>=13.0
 
 # --- Dev / tooling (optional but recommended) ---
 httpx==0.28.1          # FastAPI TestClient, the CLI's transport, base-image downloads
+certifi>=2026.10.19   # httpx trusts it; older ones hold a compromised root (CVE-2026-144304)
 argon2-cffi==23.1.0    # argon2id password hashing; the KDF, not a bare hash
 pytest==8.3.5

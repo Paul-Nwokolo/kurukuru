@@ -65,6 +65,16 @@ def test_the_loopback_names_are_accepted_with_or_without_a_port(anon_client, hos
     assert anon_client.get("/health", headers={"host": host}).status_code == 200
 
 
+@pytest.mark.parametrize("path", ["/instances", "/events", "/images"])
+def test_a_host_that_forges_the_address_opens_no_private_route(anon_client, path):  # noqa: F811
+    """GHSA-86qp-5c8j-p5mr: this Host makes ``request.url.path`` the public health
+    route. It passes the Host check, which reads up to the first colon, so what
+    refuses it is that access is decided by the matched route."""
+    host = "127.0.0.1:1/api/health?x="
+    assert anon_client.get("/health", headers={"host": host}).status_code == 200
+    assert anon_client.get(path, headers={"host": host}).status_code == 401
+
+
 def test_a_rebound_host_cannot_open_the_console(client):  # noqa: F811
     """The WebSocket handshake goes through the same middleware stack.
 

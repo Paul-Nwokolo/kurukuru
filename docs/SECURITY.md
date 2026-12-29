@@ -157,8 +157,11 @@ against 0.46.2.
 
 Five Starlette advisories fixed only in 1.x remain open against 0.49.3, and
 none reaches this application: nothing reads `request.url`'s host or calls
-`request.form()`, `HTTPEndpoint` and `StaticFiles` are not used, and the
-Host-header injection is refused first by the Host check above. Each is in the
+`request.form()`, `HTTPEndpoint` and `StaticFiles` are not used, and access is
+decided by the route that was matched, not by the address in `request.url`. The Host
+check above does not stop the Host-header injection by itself: it compares only what
+is before the first colon, so `127.0.0.1:1/api/health?x=` passes it. A private route
+still answers 401 to that (checked on a running server, and by a test). Each is in the
 table in [DECISIONS #65](DECISIONS.md) with its reason.
 
 The `StaticFiles` UNC SSRF is worth reading twice, though, because the same
