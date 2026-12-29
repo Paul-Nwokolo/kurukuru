@@ -58,8 +58,8 @@ for.
 
 1. ~~Ready-made apps: Docker, PostgreSQL, WordPress and a small Kubernetes~~, done
    ([DECISIONS #93](DECISIONS.md)).
-2. More systems to choose from, such as Debian and Fedora, downloaded and verified
-   for you.
+2. ~~More systems to choose from: Debian and Fedora, downloaded and verified~~, done
+   ([DECISIONS #96](DECISIONS.md)).
 3. Several machines described in one file and started together.
 4. Linux as a supported host.
 
