@@ -6,7 +6,7 @@ they share. Read it first. Before stopping, rewrite it (do not append) and push.
 
 **This repository is public: no names, addresses, passwords or tokens.**
 
-_Updated 2026-12-29, on the Linux laptop._
+_Updated 2026-12-29, on the Windows laptop._
 
 ## Now
 
@@ -46,8 +46,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing claimed. LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found and fixed, in #39 (a container's memory limit) and #40 (the browser console, on every host; not yet tried on Windows). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Testing the console fixes of #40 in browsers on Windows. Then the launch videos and the Microsoft Store package |
-| Branch | none | `docs/console-on-windows` |
+| Now | Nothing claimed. LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found and fixed, in #39 (a container's memory limit) and #40 (the browser console, on every host; since tried on Windows, results below). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Launch videos and the Microsoft Store package. The console fixes of #40 are tested on Windows: one needed more, in #43 (results below) |
+| Branch | none | `fix/console-outlasts-a-restart`, waiting for the maintainer |
 | Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8). The four ready-made apps and `kurukuru cp` work on Linux; found and fixed WordPress's admin address looping, which affects every host | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 and 0.3.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress (#22) and a small Kubernetes (#23) as ready-made apps |
 | After that | LINUX_LAPTOP_TESTS items 5 and 6. Item 5 needs Windows Server media, item 6 a Windows 11 ISO and `swtpm` | Fixes for whatever people report on 0.3.0 |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
@@ -83,6 +83,35 @@ move the old `item1-*.txt` files in `/srv/kurukuru/logs/0.2.0/` aside, and run
 `next.sh` there once before each logout and once after each login. The service on
 that laptop runs from the checkout, so what is checked out is what is tested.
 
+## Results from the Windows laptop: the console fixes of #40
+
+2026-12-29. Windows 11 Pro build 26300, WHPX, QEMU 11.1.0, Chrome 159.0.8154.113,
+Firefox 157.0.1. Source checkouts with a scratch state directory, one Ubuntu 24.04 VM
+with 1 GB and `--display virtio`. Visible windows, real clicks and keys. Typing was
+checked by what a program on the guest's own screen received. The backend was stopped
+with Ctrl-Break, which ends it cleanly.
+
+| Check | `main`, Chrome | `main`, Firefox | 0.3.0, one run each |
+|---|---|---|---|
+| 1. Backend stopped, started 2 s later: console returns without a click | **2 of 3** | 3 of 3 | Failed in both |
+| 2. Backend left stopped: "Disconnected", then Reconnect works | 3 of 3, after 4.5 s | 3 of 3, after 10.7 s | not run |
+| 3. One click after leaving fullscreen, then typing | 3 of 3 | 3 of 3 | Lost in Chrome, fine in Firefox |
+| 4. Closing the console while fullscreen | 3 of 3 | 3 of 3 | not run |
+
+- **Check 1 is a matter of luck in Chrome.** The backend was down for 4.3 to 5.3 s in
+  all, and three tries last 4.5 s. The run that failed was the 5.3 s one. When it worked,
+  the console was back 0.1 to 0.7 s after the backend answered.
+- **To see it fail:** open the console, stop the backend, wait 3 s or more, start it.
+- **Fix, in #43:** it keeps trying for 15 s. Chrome 5 of 5 and
+  Firefox 3 of 3 for the same restart, and 3 of 3 in each when down for over 10 s. With
+  the backend stopped for good it says "Disconnected" after 16.7 s in Chrome and 21.3 s
+  in Firefox. Not run on Linux.
+- A refused connection fails at once in Chrome here and after about 2 s in Firefox,
+  which is why check 2 differs.
+- Two Firefox runs of check 2 were interrupted by another window coming to the front, and
+  repeated. Edge was not tested, nor the installed app or its background service.
+
 ## Waiting for the maintainer
 
+- Merging the console fix (#43), and these results.
 - macOS has never been run. It needs a Mac to test on before anything is claimed.
