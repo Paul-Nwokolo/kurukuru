@@ -36,6 +36,7 @@ from kurukuru.image_store import (
     probe_image,
     resolve_source_file,
 )
+from kurukuru.systems import SYSTEMS, UBUNTU, get_system
 from kurukuru.models import (
     EventKind,
     Image,
@@ -55,6 +56,9 @@ router = APIRouter(prefix="/images", tags=["images"])
 #: Display name of the image shipped with the orchestrator.
 BUILTIN_IMAGE_NAME = "Ubuntu 24.04 LTS (cloud)"
 
+#: What a built-in image says until the first launch from it.
+NOT_DOWNLOADED = "Base image not downloaded yet"
+
 
 def _get_or_404(session: Session, image_id: str) -> Image:
     image = session.get(Image, image_id)
@@ -63,20 +67,28 @@ def _get_or_404(session: Session, image_id: str) -> Image:
     return image
 
 
+def builtin_image(session: Session) -> Image | None:
+    """The Ubuntu image, which a launch that names none gets."""
+    return session.exec(
+        select(Image)
+        .where(Image.source == ImageSource.BUILTIN)
+        # Null on a row an earlier version made, until startup fills it in.
+        .where((Image.system == UBUNTU) | (Image.system.is_(None)))  # type: ignore[union-attr]
+    ).first()
+
+
 def ensure_builtin_image(settings: Settings | None = None) -> None:
-    """Register the shipped Ubuntu cloud image if it isn't already.
+    """Register the images we download ourselves, where they aren't already.
 
     Runs at startup so the catalog is never empty and every instance can record
     which image it came from — including ones launched without choosing.
-    Idempotent, and it re-probes sizes once the file has been downloaded.
+    Idempotent, and it re-probes sizes once a file has been downloaded.
     """
     settings = settings or get_settings()
     path = base_image_path(settings)
 
     with Session(db_engine) as session:
-        image = session.exec(
-            select(Image).where(Image.source == ImageSource.BUILTIN)
-        ).first()
+        image = builtin_image(session)
         if image is None:
             image = Image(
                 name=BUILTIN_IMAGE_NAME,
@@ -85,6 +97,7 @@ def ensure_builtin_image(settings: Settings | None = None) -> None:
                 has_cloud_init=True,  # it is a cloud image; that is the point
                 status=ImageStatus.IMPORTING,
             )
+        image.system = UBUNTU
 
         _apply_builtin_state(image, path, settings)
 
@@ -92,13 +105,37 @@ def ensure_builtin_image(settings: Settings | None = None) -> None:
         session.commit()
         logger.info("Built-in image registered: %s (%s)", image.name, image.status.value)
 
+        for system in SYSTEMS:
+            image = session.exec(select(Image).where(Image.system == system.id)).first()
+            if image is None:
+                image = Image(
+                    name=system.name,
+                    filename=system.filename,
+                    source=ImageSource.BUILTIN,
+                    has_cloud_init=True,
+                    system=system.id,
+                )
+            path = image_path(image, settings)
+            if not path.exists():
+                # Nothing is built on a file that isn't there, so the row can
+                # move to the build this release names. One that has been
+                # downloaded stays: VMs are, and theirs is no worse for its age.
+                image.name = system.name
+                image.filename = system.filename
+                image.virtual_size_bytes = system.disk_gb * 1024**3
+                image.actual_size_bytes = None
+                path = image_path(image, settings)
+            _apply_builtin_state(image, path, settings)
+            session.add(image)
+            session.commit()
+
 
 def _apply_builtin_state(image: Image, path: Path, settings: Settings) -> None:
     """Bring the built-in row into line with whether its file is on disk yet."""
     if not path.exists():
         # Downloaded lazily on first QEMU launch; leave it pending.
         image.status = ImageStatus.IMPORTING
-        image.error_message = "Base image not downloaded yet"
+        image.error_message = NOT_DOWNLOADED
         return
     try:
         probe = probe_image(path, settings)
@@ -134,22 +171,27 @@ def sync_builtin_image(settings: Settings | None = None) -> None:
     settings = settings or get_settings()
     try:
         with Session(db_engine) as session:
-            image = session.exec(
-                select(Image).where(Image.source == ImageSource.BUILTIN)
-            ).first()
-            if image is None or image.status is ImageStatus.AVAILABLE:
-                return
-            path = base_image_path(settings)
-            if not path.exists():
-                return
-            _apply_builtin_state(image, path, settings)
-            session.add(image)
-            session.commit()
-            logger.info(
-                "Built-in image is now %s (%s)",
-                image.status.value,
-                f"{(image.virtual_size_bytes or 0) / 1024**3:.1f} GB virtual",
-            )
+            pending = session.exec(
+                select(Image)
+                .where(Image.source == ImageSource.BUILTIN)
+                .where(Image.status != ImageStatus.AVAILABLE)
+            ).all()
+            for image in pending:
+                path = (
+                    image_path(image, settings) if get_system(image.system)
+                    else base_image_path(settings)
+                )
+                if not path.exists():
+                    continue
+                _apply_builtin_state(image, path, settings)
+                session.add(image)
+                session.commit()
+                logger.info(
+                    "%s is now %s (%s)",
+                    image.name,
+                    image.status.value,
+                    f"{(image.virtual_size_bytes or 0) / 1024**3:.1f} GB virtual",
+                )
     except Exception:  # noqa: BLE001 - a catalog update must not fail a launch
         logger.exception("Could not refresh the built-in image row")
 
@@ -372,7 +414,7 @@ def delete_image(
     if image.source is ImageSource.BUILTIN:
         raise HTTPException(
             status_code=409,
-            detail="The built-in image cannot be deleted",
+            detail="A built-in image cannot be deleted",
         )
 
     # Overlays keep a hard reference to their backing file. Removing it under a

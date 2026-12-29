@@ -176,7 +176,7 @@ _ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
     ],
     # 0.2.0. Every account that predates roles was a full administrator.
     "users": [("role", "VARCHAR(8) NOT NULL DEFAULT 'admin'")],
-    "images": [("project_id", "VARCHAR")],
+    "images": [("project_id", "VARCHAR"), ("system", "VARCHAR")],  # system: 0.3.0
     "keypairs": [("project_id", "VARCHAR")],
     # Phase 15. A ticket carries the credential version it was minted under, so
     # changing a password invalidates outstanding tickets.

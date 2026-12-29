@@ -61,7 +61,7 @@ from kurukuru.engines import (
     get_engine_registry,
 )
 from kurukuru.host_capacity import HostCapacity, get_capacity, invalidate_cache
-from kurukuru.image_store import image_path
+from kurukuru.image_store import ImageError, ensure_system_image, image_path
 from kurukuru.isos import IsoError, resolve_iso
 from kurukuru.models import (
     CUSTOM_PRESET,
@@ -86,8 +86,10 @@ from kurukuru.models import (
     KeyPair,
     _utcnow,
 )
+from kurukuru.routers.images import builtin_image
 from kurukuru.routers.keypairs import orchestrator_keypair
 from kurukuru.routers.projects import project_filter, resolve_project_id
+from kurukuru.systems import UBUNTU, get_system
 from kurukuru.user_data import UserDataError, parse_user_data
 
 logger = logging.getLogger("kurukuru.instances")
@@ -130,9 +132,7 @@ def _resolve_launch_image(session: Session, image_id: str | None) -> Image | Non
             )
         return image
 
-    return session.exec(
-        select(Image).where(Image.source == ImageSource.BUILTIN)
-    ).first()
+    return builtin_image(session)
 
 
 def _resolve_network_id(session: Session, network_id: str | None) -> str | None:
@@ -330,7 +330,7 @@ def _resolve_app(payload: InstanceCreate, image: Image | None) -> App | None:
             ),
         )
     if payload.iso or payload.guest_os is GuestOS.WINDOWS or (
-        image is not None and image.source is not ImageSource.BUILTIN
+        image is not None and image.system != UBUNTU
     ):
         raise HTTPException(
             status_code=422,
@@ -1376,7 +1376,13 @@ def _build_launch_options(
             raise ValueError(
                 f"Image '{image.name}' is {image.status.value}, not Available"
             )
-        if image.source is not ImageSource.BUILTIN:
+        system = get_system(image.system)
+        if system is not None:
+            try:
+                backing_image = str(ensure_system_image(system, image.filename, settings))
+            except ImageError as exc:
+                raise ValueError(str(exc)) from exc
+        elif image.source is not ImageSource.BUILTIN:
             backing_image = str(image_path(image, settings))
         # An image without cloud-init cannot consume our key. Treat it like an
         # ISO guest — console-first — instead of implying SSH will work.

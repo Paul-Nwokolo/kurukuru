@@ -119,12 +119,15 @@ def resolve_instance(
 
 
 def resolve_image(client: ApiClient, reference: str) -> dict:
-    """Find one image by id or exact name."""
+    """Find one image by id, exact name, or a built-in one's short name."""
     images = client.images()
     for image in images:
         if image["id"] == reference:
             return image
-    matches = [image for image in images if image["name"] == reference]
+    matches = [image for image in images if image["name"] == reference] or [
+        # Built-in ones also have a short name: ubuntu, debian, fedora.
+        image for image in images if image.get("system") == reference.lower()
+    ]
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:  # names are unique in the API, so this is belt-and-braces

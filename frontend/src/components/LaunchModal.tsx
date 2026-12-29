@@ -15,6 +15,7 @@ import {
   useFlavors,
   useHostCapacity,
   useImages,
+  useOtherSystems,
   useProjects,
   useApps,
   useIsos,
@@ -116,6 +117,7 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
   const { data: presets } = useFlavors()
   const { data: isos, isLoading: isosLoading } = useIsos(open)
   const { data: images } = useImages()
+  const { data: systems } = useOtherSystems(open)
   const { data: capacity } = useHostCapacity()
   const { data: keypairs } = useKeyPairs()
   const { data: projects } = useProjects()
@@ -173,7 +175,8 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
     () => (images ?? []).filter((i) => i.status === 'Available'),
     [images],
   )
-  const selectedImage = availableImages.find((i) => i.id === imageId) ?? null
+  const selectedImage =
+    [...(systems ?? []), ...availableImages].find((i) => i.id === imageId) ?? null
 
   useEffect(() => {
     if (!open) return
@@ -596,6 +599,11 @@ export function LaunchModal({ open, onClose, onOpenConsole }: LaunchModalProps) 
                 label: 'Ubuntu 24.04 LTS (built-in)',
                 hint: 'downloaded once, on first launch',
               },
+              ...(systems ?? []).map((img) => ({
+                id: img.id,
+                label: img.name.replace('(cloud)', '(built-in)'),
+                hint: 'downloaded once, on first launch',
+              })),
               ...availableImages
                 .filter((img) => img.source !== 'builtin')
                 .map((img) => ({

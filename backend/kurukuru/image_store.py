@@ -25,8 +25,9 @@ from pathlib import Path
 import httpx
 
 from kurukuru.config import Settings, get_settings
-from kurukuru.engines.images import base_images_dir
+from kurukuru.engines.images import base_images_dir, download_lock
 from kurukuru.models import Image, ImageFormat
+from kurukuru.systems import System
 
 logger = logging.getLogger("kurukuru.images")
 
@@ -157,6 +158,38 @@ def delete_image_file(image: Image, settings: Settings | None = None) -> None:
         image_path(image, settings).unlink(missing_ok=True)
     except OSError as exc:  # pragma: no cover - best effort
         logger.warning("Could not delete image file for '%s': %s", image.name, exc)
+
+
+def ensure_system_image(
+    system: System, filename: str, settings: Settings | None = None
+) -> Path:
+    """The file of a system from ``systems.py``, downloaded first if it is absent.
+
+    ``filename`` is the row's own, which an update of ours does not move: VMs are
+    built on that file.
+    """
+    settings = settings or get_settings()
+    target = base_images_dir(settings) / filename
+    with download_lock:
+        if target.exists():
+            return target
+        if filename != system.filename:
+            raise ImageError(
+                f"The file of {system.name}, {target}, is gone. Restart Kurukuru "
+                f"to download the current one."
+            )
+        for url in system.urls:
+            try:
+                return fetch_into_store(
+                    url, filename, expected_sha256=system.sha256, settings=settings
+                )
+            except ImageError as exc:
+                logger.warning("Could not fetch %s from %s: %s", system.name, url, exc)
+                failure = exc
+    raise ImageError(
+        f"Couldn't download {system.name}. Check your internet connection and "
+        f"launch it again.\n\nDetail: {failure}"
+    )
 
 
 def fetch_into_store(

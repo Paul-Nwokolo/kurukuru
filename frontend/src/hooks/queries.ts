@@ -185,6 +185,18 @@ export function useImages() {
   })
 }
 
+/** Debian and Fedora. Offered whichever project is selected, as Ubuntu is. */
+export function useOtherSystems(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.images, 'systems'],
+    queryFn: async () =>
+      (await getImages()).filter(
+        (i) => i.source === 'builtin' && i.system !== 'ubuntu' && i.status !== 'Error',
+      ),
+    enabled,
+  })
+}
+
 function useInvalidateImages() {
   const qc = useQueryClient()
   return () => qc.invalidateQueries({ queryKey: queryKeys.images })

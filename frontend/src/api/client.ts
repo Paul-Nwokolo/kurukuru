@@ -572,10 +572,16 @@ export interface Image {
   virtual_size_bytes: number | null
   actual_size_bytes: number | null
   has_cloud_init: boolean
+  /** Which built-in image this is: ubuntu, debian or fedora. */
+  system: string | null
   status: ImageStatus
   error_message: string | null
   created_at: string
 }
+
+/** A built-in image nobody has used: the first launch from it downloads it. */
+export const waitsForLaunch = (image: Image) =>
+  image.source === 'builtin' && image.status === 'Importing'
 
 export async function getImages(projectId?: string | null): Promise<Image[]> {
   const { data } = await http.get<Image[]>('/images', {

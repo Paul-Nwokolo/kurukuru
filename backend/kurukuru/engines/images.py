@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
@@ -29,6 +30,10 @@ logger = logging.getLogger("kurukuru.qemu.images")
 # handful of lines rather than thousands.
 _PROGRESS_STEP_BYTES = 32 * 1024 * 1024
 _CHUNK_BYTES = 1024 * 1024
+
+#: Held while a built-in image is downloaded. VMs launched together would
+#: otherwise each fetch it, into the same ``.part`` file.
+download_lock = threading.Lock()
 
 
 class BaseImageError(Exception):
@@ -156,6 +161,11 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
     ``exists()`` check.
     """
     settings = settings or get_settings()
+    with download_lock:
+        return _ensure_base_image(settings)
+
+
+def _ensure_base_image(settings: Settings) -> Path:
     target = base_image_path(settings)
     if target.exists() and target.stat().st_size > 0:
         logger.debug("Base image present: %s (%d bytes)", target, target.stat().st_size)
