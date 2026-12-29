@@ -93,6 +93,13 @@ BREAKS: tuple[Break, ...] = (
         new="pass  # BROKEN: no Host check",
     ),
     Break(
+        "access-by-address", "access decided by request.url, not the matched route",
+        (_d("test_a_host_that_forges_the_address_opens_no_private_route"),),
+        file="kurukuru/security.py",
+        old='return table_key(getattr(route, "path", None) or conn.url.path)',
+        new="return table_key(conn.url.path)  # BROKEN: the Host header can forge this",
+    ),
+    Break(
         "trustedhost-refuses-all", "TrustedHost allow-list matches nothing real",
         (_d("test_the_loopback_names_are_accepted_with_or_without_a_port"),),
         file="kurukuru/main.py",

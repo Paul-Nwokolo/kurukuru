@@ -47,7 +47,7 @@ body:
     attributes:
       label: Kurukuru version
       description: From `kurukuru version`, or the installer you ran.
-      placeholder: "0.2.0"
+      placeholder: "0.3.0"
     validations:
       required: true
 

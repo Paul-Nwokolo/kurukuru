@@ -46,6 +46,9 @@ dependencies = [
     "argon2-cffi==23.1.0",
     "psutil==7.2.2",
     "httpx==0.28.1",
+    # Not imported here: httpx trusts it. Older ones trust a root with compromised
+    # keys under it (CVE-2026-144304), and an upgrade would leave one in place.
+    "certifi>=2026.10.19",
     "typer>=0.12,<1.0",
     "rich>=13.0",
 ]

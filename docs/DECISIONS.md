@@ -3271,7 +3271,9 @@ for an application-level dependency (it only runs on a matched route). FastAPI
 0.120.4 still sets `scope["route"]` for both HTTP and WebSocket routes; that was
 checked in the installed source, not assumed. TrustedHostMiddleware also runs
 outermost and refuses any Host not on the loopback list before a URL is ever
-built.
+built. (Corrected for 0.3.0: that is not a second defence here. It compares only what
+is before the first colon, so `127.0.0.1:1/api/health?x=` passes. The matched route is
+what refuses it: measured, 401, and now tested.)
 
 **What we believed going in was wrong in its premise.** "Behind a FastAPI major
 bump" assumed FastAPI had a major to bump. It has not: it is still 0.x (0.142.2

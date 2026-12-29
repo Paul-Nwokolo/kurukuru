@@ -13,6 +13,19 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-29
+
+### Security
+
+- **`certifi` 2026.10.19 or newer is now required**, for CVE-2026-144304 /
+  GHSA-6q48-6c7w-9gw2 / PYSEC-2026-4320: older ones trust a root certificate whose
+  intermediate keys were compromised. Kurukuru uses it when it downloads an image.
+  The built-in images are also checked by themselves: Ubuntu's against Canonical's
+  signature, Debian's and Fedora's against a checksum in Kurukuru.
+- Five Starlette advisories fixed only in its 1.x versions still do not reach
+  Kurukuru. They were checked again for this release
+  ([SECURITY](docs/SECURITY.md)).
+
 ### Added
 
 - **Linux is supported: Ubuntu 26.04 with KVM.** Install with pipx, and
@@ -668,6 +681,7 @@ model is in [docs/SECURITY.md](docs/SECURITY.md).
 - **The installer is unsigned.** Windows SmartScreen will warn on first run.
   See the README for what the warning says and how to proceed.
 
+[0.3.0]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.2.0
 [0.1.5]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.1.5
 [0.1.4]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.1.4
