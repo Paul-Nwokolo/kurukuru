@@ -115,9 +115,10 @@ def test_the_real_pypi_page_passes_and_says_what_it_must():
     flat = " ".join(page.split())
     assert "you want the installer, not this package" in flat
     assert "releases/latest" in flat
-    # Until 0.2.0: "no VM has ever been booted under KVM". One machine has now.
-    assert "On Linux it works on the one real machine it has been tried on" in flat
-    assert "is not a supported platform yet" in flat
+    # The Linux claim is one system, tested on one computer (DECISIONS #99).
+    assert "On Ubuntu 26.04 with KVM, this package is how Kurukuru is installed" in flat
+    assert "were tested on one computer" in flat
+    assert "Other distributions may work and have not been tried" in flat
 
 
 def test_a_windows_built_wheel_with_crlf_metadata_is_read_correctly():

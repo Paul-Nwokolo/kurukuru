@@ -27,29 +27,14 @@ only fixes. Nobody tags or releases it but the maintainer.
 1. ~~Debian and Fedora beside Ubuntu, downloaded and verified~~ (#26), done.
 2. ~~Several machines described in one file~~ (#28), done. With it, other ports are
    used when Windows has reserved ours (#27).
-3. Linux as a supported host. _Linux laptop_, see below.
+3. Linux as a supported host: Ubuntu 26.04 with KVM, and only that. _Linux laptop_, in
+   the pull request from `docs/0.3.0-on-linux`. All of its tests pass; results are in
+   PORTABILITY.md, "0.3.0 on bare metal".
 4. ~~The Windows guest that ignores a stop~~ (#24), done.
 
-**For the Linux laptop, in this order.** Each is one run on KVM unless it fails;
-write results in PORTABILITY.md under "0.3.0 on bare metal", and fix what breaks.
-
-1. ~~Item 1 step 4 with #24~~, done.
-2. `kurukuru launch NAME --app docker --wait`, then `postgresql`, `wordpress` and
-   `kubernetes`. The steps each prints must work as written.
-3. `kurukuru cp` both ways, a file and a folder; `kurukuru events --follow`.
-4. A pipx install of 0.2.0 with a running VM, upgraded to a wheel built from
-   `main`: the VM must still be there and usable.
-5. Then open the pull request that says Linux is supported: README, INSTALL-LINUX,
-   ROADMAP and the classifiers in `pyproject.toml`. Name only what was tested, by
-   distribution and version. If something above fails and cannot be fixed, say
-   that here and leave the claim out.
-
-Also, from `main` (none of this has run on KVM yet):
-
-- `kurukuru launch NAME --image debian --wait`, then `--image fedora`: SSH,
-  `cloud-init status --long`, `sudo`, one package installed, a stop and a start.
-- `kurukuru up` with the example in docs/CLI.md: the machines must reach each other
-  by name. Then `up` again, `down`, `up`, `down --remove`.
+**One fix came out of those tests: #34**, from `fix/restart-while-connected`. On Linux
+the backend refused to start for up to a minute if a dashboard or `events --follow`
+was connected when it stopped. 0.2.0 has it too. Merge it before 0.3.0.
 
 ## Who is doing what
 
@@ -57,8 +42,8 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | The 0.3.0 tests on KVM: Debian, Fedora, `kurukuru up`, `events --follow`, the upgrade from 0.2.0; then the Linux support pull request. Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Nothing being built. Getting ready for the launch: accounts, pictures, videos |
-| Branch | `docs/0.3.0-on-linux` | `docs/handoff-0.3.0` |
+| Now | Nothing claimed. The 0.3.0 tests are done. Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Nothing being built. Getting ready for the launch: accounts, pictures, videos |
+| Branch | `docs/0.3.0-on-linux`, `fix/restart-while-connected` | `docs/handoff-0.3.0` |
 | Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8). The four ready-made apps and `kurukuru cp` work on Linux; found and fixed WordPress's admin address looping, which affects every host | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress (#22) and a small Kubernetes (#23) as ready-made apps |
 | After that | LINUX_LAPTOP_TESTS items 5 to 7. Item 5 needs Windows Server media, item 6 a Windows 11 ISO and `swtpm` | Fixes for whatever the 0.3.0 tests find |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |

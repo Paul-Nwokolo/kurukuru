@@ -15,6 +15,10 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
+- **Linux is supported: Ubuntu 26.04 with KVM.** Install with pipx, and
+  `kurukuru service install` runs it in the background. Tested on one computer; other
+  distributions have not been tried
+  ([INSTALL-LINUX](docs/INSTALL-LINUX.md), [DECISIONS #99](docs/DECISIONS.md)).
 - **Several machines from one file.** Describe them in `kurukuru.yaml`, and
   `kurukuru up` launches them, opens their ports and waits until they are ready.
   They reach each other by name. `kurukuru down` stops them

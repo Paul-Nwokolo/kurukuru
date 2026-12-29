@@ -18,20 +18,18 @@ Source, documentation and issues:
 `Kurukuru-<version>-Setup.exe` from
 <https://github.com/Paul-Nwokolo/kurukuru/releases/latest>. It bundles a tested
 QEMU and needs nothing else first, not Python and not QEMU. Windows 10 and 11
-with hardware acceleration is the one platform Kurukuru supports.
+with hardware acceleration.
 
 This package is the same application without QEMU. It installs and runs on
 Windows (CI installs it with pipx, serves the dashboard from it, and checks
 what `kurukuru doctor` tells you), but you must supply QEMU yourself, and
 `kurukuru doctor` says how.
 
-**On Linux it works on the one real machine it has been tried on, and is not a
-supported platform yet.** On Ubuntu with KVM, a `pipx` install of this package
-launched a VM and took it through SSH, the browser console, stop and start,
-snapshots and removal, once. That is also why the only operating-system
-classifier on this page is Windows: a classifier is a claim, and one machine is
-not enough evidence for it. What has and has not been shown is listed with the
-instructions:
+**On Ubuntu 26.04 with KVM, this package is how Kurukuru is installed**, with the QEMU
+from Ubuntu and a systemd user service. Installing it, upgrading it with a VM
+running, and the full life of a VM were tested on one computer. Ready-made apps, and
+logout and reboot, were tested there from a source checkout. Other distributions may
+work and have not been tried. Instructions, and what was and was not tested:
 <https://github.com/Paul-Nwokolo/kurukuru/blob/main/docs/INSTALL-LINUX.md>
 
 macOS has code paths and nothing else.
