@@ -224,8 +224,8 @@ def test_unreadable_file_lands_in_error_with_qemu_imgs_words(client, tmp_path: P
 # --------------------------------------------------------------------------- #
 def test_builtin_image_is_registered_at_startup(client):
     builtin = [i for i in client.get("/images").json() if i["source"] == "builtin"]
-    assert len(builtin) == 1
-    assert builtin[0]["has_cloud_init"] is True
+    assert [i["system"] for i in builtin] == ["ubuntu", "debian", "fedora"]
+    assert all(i["has_cloud_init"] for i in builtin)
 
 
 def test_builtin_image_cannot_be_deleted(client):

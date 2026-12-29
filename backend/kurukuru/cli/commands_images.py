@@ -38,12 +38,17 @@ _IMAGE_SETTLED = {"Available", "Error"}
 _IMAGE_STYLES = {"Available": "green", "Importing": "yellow", "Error": "red"}
 
 
+def _waits_for_a_launch(row: dict) -> bool:
+    """A built-in image nobody has used: it is downloaded by the first launch."""
+    return row.get("source") == "builtin" and row["status"] == "Importing"
+
+
 @images_app.command("ls")
 def images_ls(
     ctx: typer.Context,
     json_out: Annotated[bool, typer.Option("--json", help="Emit JSON only.")] = False,
 ) -> None:
-    """List the image catalog."""
+    """List the image catalog. SHORT is what --image also accepts."""
     out = Output(json_mode=json_out)
     rows = client_of(ctx).images()
 
@@ -53,6 +58,7 @@ def images_ls(
 
     table = Table(box=None, pad_edge=False, header_style="dim")
     table.add_column("NAME")
+    table.add_column("SHORT")
     table.add_column("STATUS")
     table.add_column("FORMAT")
     table.add_column("VIRTUAL", justify="right")
@@ -66,9 +72,10 @@ def images_ls(
         return
 
     for row in rows:
-        status = row["status"]
+        status = "Not downloaded" if _waits_for_a_launch(row) else row["status"]
         table.add_row(
             escape(row["name"]),
+            row.get("system") or "—",
             f"[{_IMAGE_STYLES.get(status, 'white')}]{status}[/]",
             row.get("format") or "—",
             format_bytes(row.get("virtual_size_bytes")),
@@ -79,7 +86,7 @@ def images_ls(
         )
     out.human(table)
     for row in rows:
-        if row.get("error_message"):
+        if row.get("error_message") and not _waits_for_a_launch(row):
             out.warn(f"{row['name']}: {row['error_message']}")
 
 

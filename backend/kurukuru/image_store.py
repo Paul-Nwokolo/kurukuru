@@ -13,7 +13,6 @@ import request must not block a worker for that long.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import shutil
@@ -25,13 +24,12 @@ from pathlib import Path
 import httpx
 
 from kurukuru.config import Settings, get_settings
-from kurukuru.engines.images import base_images_dir
+from kurukuru.download import download
+from kurukuru.engines.images import base_images_dir, download_lock
 from kurukuru.models import Image, ImageFormat
+from kurukuru.systems import System
 
 logger = logging.getLogger("kurukuru.images")
-
-#: Streaming chunk size, matching the base-image downloader.
-_CHUNK_BYTES = 1024 * 256
 
 #: Formats we accept as a backing file. qemu-img reads more, but these are the
 #: ones worth advertising — and refusing the rest keeps us from registering, say,
@@ -159,6 +157,38 @@ def delete_image_file(image: Image, settings: Settings | None = None) -> None:
         logger.warning("Could not delete image file for '%s': %s", image.name, exc)
 
 
+def ensure_system_image(
+    system: System, filename: str, settings: Settings | None = None
+) -> Path:
+    """The file of a system from ``systems.py``, downloaded first if it is absent.
+
+    ``filename`` is the row's own, which an update of ours does not move: VMs are
+    built on that file.
+    """
+    settings = settings or get_settings()
+    target = base_images_dir(settings) / filename
+    with download_lock:
+        if target.exists():
+            return target
+        if filename != system.filename:
+            raise ImageError(
+                f"The file of {system.name}, {target}, is gone. Restart Kurukuru "
+                f"to download the current one."
+            )
+        for url in system.urls:
+            try:
+                return fetch_into_store(
+                    url, filename, expected_sha256=system.sha256, settings=settings
+                )
+            except ImageError as exc:
+                logger.warning("Could not fetch %s from %s: %s", system.name, url, exc)
+                failure = exc
+    raise ImageError(
+        f"Couldn't download {system.name}. Check your internet connection and "
+        f"launch it again.\n\nDetail: {failure}"
+    )
+
+
 def fetch_into_store(
     url: str,
     filename: str,
@@ -192,37 +222,20 @@ def fetch_into_store(
     partial = target.with_suffix(target.suffix + ".part")
     limit = settings.image_fetch_max_bytes
 
-    digest = hashlib.sha256()
-    received = 0
+    def check_size(size: int) -> None:
+        # Asked of the declared size and of what arrives: a server can leave the
+        # first out, or be wrong about it.
+        if size > limit:
+            raise ImageError(
+                f"That image is over the {limit / 1024**3:.0f} GB import limit "
+                f"(KURUKURU_IMAGE_FETCH_MAX_BYTES)."
+            )
+
     try:
-        with httpx.stream(
-            "GET",
-            url,
-            follow_redirects=True,
-            timeout=httpx.Timeout(settings.image_fetch_timeout_seconds, connect=30.0),
-        ) as response:
-            response.raise_for_status()
-
-            declared = int(response.headers.get("content-length") or 0)
-            if declared and declared > limit:
-                raise ImageError(
-                    f"That image is {declared / 1024**3:.1f} GB, over the "
-                    f"{limit / 1024**3:.0f} GB import limit "
-                    f"(KURUKURU_IMAGE_FETCH_MAX_BYTES)."
-                )
-
-            with partial.open("wb") as fh:
-                for chunk in response.iter_bytes(_CHUNK_BYTES):
-                    received += len(chunk)
-                    if received > limit:
-                        # The declared length was absent or wrong; stop paying
-                        # for someone else's mistake mid-stream.
-                        raise ImageError(
-                            f"Download exceeded the {limit / 1024**3:.0f} GB import "
-                            f"limit (KURUKURU_IMAGE_FETCH_MAX_BYTES)."
-                        )
-                    digest.update(chunk)
-                    fh.write(chunk)
+        received, actual = download(
+            url, partial, timeout=settings.image_fetch_timeout_seconds,
+            check_size=check_size,
+        )
     except httpx.HTTPStatusError as exc:
         partial.unlink(missing_ok=True)
         raise ImageError(
@@ -240,7 +253,6 @@ def fetch_into_store(
         raise
 
     if expected_sha256:
-        actual = digest.hexdigest()
         if actual != expected_sha256:
             partial.unlink(missing_ok=True)
             raise ImageError(

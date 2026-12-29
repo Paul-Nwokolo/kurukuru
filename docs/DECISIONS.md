@@ -4810,6 +4810,40 @@ the inside, is the likely way, and needs installing in the guest.
 
 **Not measured:** WHPX and Windows Server.
 
+## 96. Debian and Fedora are pinned builds, and a broken download is continued
+
+**Context.** Ubuntu was the only system Kurukuru fetched itself. Any other meant
+finding an image, its address and its checksum.
+
+**Decision.** Debian 13 and Fedora 45 are rows of the image catalogue from the first
+start, downloaded by the first launch that uses them. Each is one exact build with
+its SHA-256 in our source (`systems.py`), so what a release starts is what it was
+tested with, and the check needs neither GnuPG nor a second signing scheme.
+
+- **The checksum was made here**, from files whose published SHA-512 (Debian, read
+  over HTTPS; its list is not signed) and SHA-256 (Fedora) matched on 2026-12-29.
+- **Not a rolling address**, as for Ubuntu: its content changes, so nothing could be
+  pinned. The price is an older build, which the guest's own updates make up.
+- **Debian's `generic` image, not `genericcloud`**, which leaves out drivers for
+  hardware clouds do not have.
+- **A new release may name a newer build.** It replaces one that was never
+  downloaded. One that was is kept: VMs are built on that file.
+- **Ready-made apps stay on Ubuntu.** Their scripts use its package names.
+
+**A broken download is continued** (`download.py`), Ubuntu's too. The first real
+Debian launch lost its connection at 289 of 437 MB, failed, and would have begun
+again from nothing. It now asks for the rest, from the same mirror, and goes on for
+as long as it gets further. If the file has changed, or the server cannot continue,
+it starts over instead of joining two halves. The checksum is of the whole either way.
+
+**Measured** on the Windows laptop (WHPX, QEMU 11.1.0), one run each: both downloaded,
+matched their checksum and booted, with SSH answering 28 s after the download ended for
+Debian and 17 s for Fedora. In both, cloud-init ended without errors, packages were
+installed, `sudo` worked, and the VM came back after a stop. A second Debian machine was
+launched from the form. The continuing was run against a real local server that dropped
+every connection after 9 MB: 40 MB arrived in five pieces, unchanged. It has not yet been
+seen on a real mirror. Nothing here has run on Linux.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on

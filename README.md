@@ -95,7 +95,8 @@ kurukuru ls                     # what is running
 kurukuru rm web                 # and gone
 ```
 
-The first launch downloads the Ubuntu 24.04 cloud image, about 600 MB, once.
+The first launch downloads the Ubuntu 24.04 cloud image, about 600 MB, once. Add
+`--image debian` or `--image fedora` for Debian 13 or Fedora 45 instead.
 Everything after that costs only the difference — instance disks are
 copy-on-write overlays, so a new VM is megabytes rather than gigabytes.
 

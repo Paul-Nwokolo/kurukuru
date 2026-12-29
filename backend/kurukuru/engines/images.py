@@ -13,14 +13,15 @@ interrupted download nor a substituted one can be mistaken for a usable image.
 
 from __future__ import annotations
 
-import hashlib
 import logging
+import threading
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 
 from kurukuru.config import Settings, get_settings
+from kurukuru.download import download
 from kurukuru.engines import ubuntu_signing
 
 logger = logging.getLogger("kurukuru.qemu.images")
@@ -28,7 +29,10 @@ logger = logging.getLogger("kurukuru.qemu.images")
 # Log at most this often while streaming, so a 600 MB download produces a
 # handful of lines rather than thousands.
 _PROGRESS_STEP_BYTES = 32 * 1024 * 1024
-_CHUNK_BYTES = 1024 * 1024
+
+#: Held while a built-in image is downloaded. VMs launched together would
+#: otherwise each fetch it, into the same ``.part`` file.
+download_lock = threading.Lock()
 
 
 class BaseImageError(Exception):
@@ -92,9 +96,8 @@ def _download_failure_message(url: str, exc: Exception) -> str:
     elif isinstance(exc, httpx.TimeoutException):
         lead = (
             "Couldn't download the Ubuntu base image — the connection timed "
-            "out part-way through. Check your internet connection and try "
-            "again; the download resumes from nothing, so a slow link may "
-            "need a few attempts."
+            "out part-way through and could not be picked up again. Check your "
+            "internet connection and try again."
         )
     else:
         lead = (
@@ -156,6 +159,11 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
     ``exists()`` check.
     """
     settings = settings or get_settings()
+    with download_lock:
+        return _ensure_base_image(settings)
+
+
+def _ensure_base_image(settings: Settings) -> Path:
     target = base_image_path(settings)
     if target.exists() and target.stat().st_size > 0:
         logger.debug("Base image present: %s (%d bytes)", target, target.stat().st_size)
@@ -166,34 +174,23 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
     # Before the image, so a list that cannot be trusted costs seconds rather
     # than a 600 MB download.
     expected = _signed_checksum(url) if _is_verifiable(settings) else None
-    digest = hashlib.sha256()
     partial = target.with_suffix(target.suffix + ".part")
 
     logger.info("Downloading base image %s -> %s", url, target)
-    downloaded = 0
     next_log = _PROGRESS_STEP_BYTES
+
+    def progress(received: int, total: int) -> None:
+        nonlocal next_log
+        if received >= next_log:
+            pct = f" ({received * 100 // total}%)" if total else ""
+            logger.info("Base image download: %.1f MiB%s", received / 1048576, pct)
+            next_log += _PROGRESS_STEP_BYTES
+
     try:
-        with httpx.stream(
-            "GET",
-            url,
-            follow_redirects=True,
-            timeout=httpx.Timeout(settings.qemu_download_timeout_seconds, connect=30.0),
-        ) as response:
-            response.raise_for_status()
-            total = int(response.headers.get("content-length") or 0)
-            with partial.open("wb") as fh:
-                for chunk in response.iter_bytes(_CHUNK_BYTES):
-                    fh.write(chunk)
-                    digest.update(chunk)
-                    downloaded += len(chunk)
-                    if downloaded >= next_log:
-                        pct = f" ({downloaded * 100 // total}%)" if total else ""
-                        logger.info(
-                            "Base image download: %.1f MiB%s",
-                            downloaded / 1048576,
-                            pct,
-                        )
-                        next_log += _PROGRESS_STEP_BYTES
+        downloaded, digest = download(
+            url, partial, timeout=settings.qemu_download_timeout_seconds,
+            progress=progress,
+        )
     except httpx.HTTPError as exc:
         partial.unlink(missing_ok=True)
         raise BaseImageError(_download_failure_message(url, exc)) from exc
@@ -210,7 +207,7 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
             f"Detail: {url} returned 0 bytes"
         )
 
-    if expected is not None and digest.hexdigest() != expected:
+    if expected is not None and digest != expected:
         # `current/` is a rolling path: Canonical may have published a new
         # build while this one was downloading. Ask once more, before calling
         # it anything else. The answer still has to be signed.
@@ -219,14 +216,14 @@ def ensure_base_image(settings: Settings | None = None) -> Path:
         except BaseImageError:
             partial.unlink(missing_ok=True)
             raise
-        if digest.hexdigest() != expected:
+        if digest != expected:
             partial.unlink(missing_ok=True)
             raise BaseImageError(
                 f"The Ubuntu base image that arrived is not the one Canonical "
                 f"signed, so it was discarded. The download may have been "
                 f"corrupted or altered on the way; try again, and if it happens "
                 f"twice, try another network.\n\n{_OFFLINE_ROUTE}\n\nDetail: "
-                f"{url}\nexpected {expected}\ngot      {digest.hexdigest()}"
+                f"{url}\nexpected {expected}\ngot      {digest}"
             )
 
     try:

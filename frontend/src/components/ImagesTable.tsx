@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { HardDrive, Trash2, Upload } from 'lucide-react'
 import type { Image } from '../api/client'
-import { apiErrorMessage } from '../api/client'
+import { apiErrorMessage, waitsForLaunch } from '../api/client'
 import { useDeleteImage, useImages } from '../hooks/queries'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ImportImageModal } from './ImportImageModal'
@@ -123,7 +123,13 @@ export function ImagesTable() {
                   {/* One status vocabulary across every resource: Importing is
                       transitional, Available is healthy — the same tones an
                       instance uses, so both tables read the same way. */}
-                  <StatusBadge status={image.status} />
+                  {waitsForLaunch(image) ? (
+                    <span className="text-text-subtle" title="Downloaded by the first launch from it">
+                      Not downloaded
+                    </span>
+                  ) : (
+                    <StatusBadge status={image.status} />
+                  )}
                 </TD>
                 <TActions>
                   <IconButton
@@ -132,7 +138,7 @@ export function ImagesTable() {
                     intent="danger"
                     title={
                       image.source === 'builtin'
-                        ? 'The built-in image cannot be deleted'
+                        ? 'A built-in image cannot be deleted'
                         : 'Delete this image'
                     }
                     disabled={image.source === 'builtin' || deleteMut.isPending}

@@ -114,7 +114,8 @@ kurukuru launch web-01 --wait                           # ...or block until it i
 kurukuru launch big --cpus 4 --memory 8G --disk 40G     # explicit sizing
 kurukuru launch big --preset large --disk 40G           # a preset, with one thing changed
 kurukuru launch alpine --iso alpine-virt-3.21.7-x86_64.iso --disk 8G
-kurukuru launch mine --image "My Ubuntu image" --wait
+kurukuru launch deb --image debian --wait               # or fedora; Ubuntu when not given
+kurukuru launch mine --image "My own image" --wait
 kurukuru launch web-01 --user-data setup.yaml           # a cloud-config for the first boot
 kurukuru launch db --app postgresql --wait              # a ready-made app
 ```
@@ -127,7 +128,7 @@ kurukuru launch db --app postgresql --wait              # a ready-made app
 | `--disk` | `20G`, `20480M`, or a plain number of **GB** (rounded up) |
 | `--mode quick\|iso\|image` | Intent. Inferred from `--iso`/`--image`; naming it makes a mismatch an error rather than a surprise |
 | `--iso NAME` | Boot media, from `kurukuru isos ls`. No SSH key is injected — the console is the way in |
-| `--image NAME_OR_ID` | An image from `kurukuru images ls`, by name or id |
+| `--image NAME_OR_ID` | `ubuntu`, `debian` or `fedora`, or any image from `kurukuru images ls`, by name or id |
 | `--accel auto\|whpx\|tcg` | Accelerator. `auto` lets the driver choose |
 | `--user-data FILE` | A cloud-config to run on first boot, or `-` for standard input. Mistakes found in it are printed as warnings; one that cannot be read is refused |
 | `--app ID` | A ready-made app to set up, from `kurukuru apps`. Brings its own size unless you give one |
@@ -542,6 +543,9 @@ kurukuru images import ./installer.qcow2 --no-cloud-init
 kurukuru images rm "My image" --yes
 kurukuru isos ls
 ```
+
+`Not downloaded` marks a built-in image nobody has used yet. The first launch from
+it downloads it, about 400 to 600 MB, and it is kept.
 
 `import` is not an upload: the path is resolved on the **backend's** filesystem
 and the file is copied into the image store, so the original can be moved or

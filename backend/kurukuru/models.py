@@ -280,6 +280,8 @@ class Image(SQLModel, table=True):
     #: Whether the guest will consume a NoCloud seed. False means no SSH key can
     #: be injected, so instances from it are console-access only.
     has_cloud_init: bool = Field(default=False)
+    #: For a built-in image, which one: "ubuntu", or an id from ``systems.py``.
+    system: str | None = Field(default=None)
     status: ImageStatus = Field(default=ImageStatus.IMPORTING, index=True)
     error_message: str | None = Field(default=None)
     #: Organisational grouping only — see :class:`Project`. Nullable because
@@ -368,6 +370,7 @@ class ImageRead(SQLModel):
     virtual_size_bytes: int | None
     actual_size_bytes: int | None
     has_cloud_init: bool
+    system: str | None = None
     status: ImageStatus
     error_message: str | None
     project_id: str | None = None

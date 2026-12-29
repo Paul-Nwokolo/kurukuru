@@ -15,6 +15,11 @@ Design decisions behind these changes are recorded in
 
 ### Added
 
+- **Debian 13 and Fedora 45**, beside Ubuntu: pick one in the launch form, or
+  `kurukuru launch NAME --image debian`. Each is downloaded by the first launch
+  from it and checked against a checksum built into Kurukuru. Ready-made apps
+  still need Ubuntu
+  ([DECISIONS #96](docs/DECISIONS.md)).
 - **Ready-made apps.** Launch a machine with Docker, PostgreSQL, WordPress or a
   small Kubernetes already set up, from the launch form or with `kurukuru launch NAME --app docker`. The instance's
   page and `kurukuru show` say when it is ready, or that it failed, and how to use
@@ -48,6 +53,10 @@ Design decisions behind these changes are recorded in
   killed after 90 seconds: shut those down from inside.
 - **Machines launched at the same moment could be given the same ports**, and the
   second one failed to boot.
+- **An image download that is cut off carries on from where it stopped**, instead
+  of failing the launch and starting from nothing the next time.
+- **Machines launched together on a new install each downloaded the base image**,
+  into the same file.
 - **A date or number that cannot be read in user-data, such as `2026-13-45`, or
   very deep nesting, gave an internal server error.** Each is now refused with
   the reason.

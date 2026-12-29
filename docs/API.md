@@ -228,7 +228,7 @@ record immediately; poll `GET /instances/{id}` for progress.
 | `disk_gb` | int | from preset | Overrides the preset |
 | `engine` | string | `qemu` | Only `qemu`. `multipass` is retired and refused with an explanation |
 | `iso` | string | `null` | Filename within the ISO directory. Makes this an ISO instance |
-| `image_id` | string | `null` | Image to back the disk. Defaults to the built-in Ubuntu image |
+| `image_id` | string | `null` | Image to back the disk. Defaults to the built-in Ubuntu image. Debian and Fedora are rows of `GET /images` with `system` set to `debian` and `fedora` |
 | `accel` | string | `auto` | `auto`/`whpx`/`tcg`. `auto` resolves to hardware acceleration |
 | `display` | string | `std` | `std` (works everywhere) or `virtio` (needed for a console on text-mode guests) |
 | `keypair_ids` | list | orchestrator key | Keys to install. Omitted = the orchestrator key alone (the pre-key-pair behaviour). An explicit `[]` means none, producing a console-only instance |
@@ -1008,7 +1008,7 @@ startup.
 | Code | Meaning |
 |---|---|
 | 404 | No such image |
-| 409 | The built-in image cannot be deleted |
+| 409 | A built-in image cannot be deleted |
 | 409 | In use by non-Terminated instances — detail names them. Removing a backing file under a live overlay corrupts that instance's disk irrecoverably |
 
 ---

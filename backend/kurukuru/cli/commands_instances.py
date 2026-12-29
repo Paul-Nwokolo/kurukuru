@@ -122,7 +122,8 @@ def launch(
     ] = None,
     image: Annotated[
         str | None,
-        typer.Option("--image", help="Image name or id; implies --mode image."),
+        typer.Option("--image", help="ubuntu, debian, fedora, or an image's name or id; "
+            "implies --mode image."),
     ] = None,
     accel: Annotated[
         str | None, typer.Option("--accel", help="auto, whpx (Windows), kvm (Linux), hvf (macOS) or tcg.")
