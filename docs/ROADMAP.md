@@ -60,7 +60,8 @@ for.
    ([DECISIONS #93](DECISIONS.md)).
 2. ~~More systems to choose from: Debian and Fedora, downloaded and verified~~, done
    ([DECISIONS #96](DECISIONS.md)).
-3. Several machines described in one file and started together.
+3. ~~Several machines described in one file and started together~~, done
+   ([DECISIONS #98](DECISIONS.md)).
 4. Linux as a supported host.
 
 ## Considered, not scheduled
