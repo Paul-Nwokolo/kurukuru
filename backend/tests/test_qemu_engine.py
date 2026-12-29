@@ -804,6 +804,50 @@ def test_a_port_windows_reserved_is_not_blamed_on_a_process(monkeypatch):
         allocate_port(22300, 22302, reserved={22301})
 
 
+def _reserve(monkeypatch, *ranges):
+    """Refuse those ports the way Windows does, and leave the rest to the system."""
+    from kurukuru.engines import ports
+
+    class Socket(ports.socket.socket):
+        def bind(self, address):
+            if any(low <= address[1] <= high for low, high in ranges):
+                _ReservedSocket().bind(address)
+            super().bind(address)
+
+    monkeypatch.setattr(ports.socket, "socket", Socket)
+
+
+def test_a_pool_windows_took_whole_does_not_stop_a_launch(eng, monkeypatch):
+    """Found live: 2180-2379 went in the middle of a session, and with it every
+    launch until the next restart."""
+    s = eng._settings
+    _reserve(monkeypatch, (s.qemu_ssh_port_min - 20, s.qemu_ssh_port_max + 80))
+    first = eng._allocate_runtime("a", cpus=1, memory="1G", accel="tcg")
+    second = eng._allocate_runtime("b", cpus=1, memory="1G", accel="tcg")
+    spare = s.qemu_ssh_port_min + 20000
+    assert spare <= first.ssh_port < second.ssh_port < spare + 800
+    assert s.qemu_qmp_port_min <= first.qmp_port <= s.qemu_qmp_port_max
+
+
+def test_the_spare_pool_is_only_for_ports_windows_took(monkeypatch):
+    """A pool full of our own VMs is a limit someone set."""
+    port = 21300
+    with pytest.raises(PortAllocationError):
+        allocate_port(port, port + 1, reserved={port, port + 1})
+
+
+def test_a_stopped_vm_whose_port_windows_took_starts_on_another(eng, monkeypatch):
+    runtime = eng._allocate_runtime("a", cpus=1, memory="1G", accel="tcg")
+    old = runtime.ssh_port
+    _reserve(monkeypatch, (old, old))
+    monkeypatch.setattr(eng, "_spawn", lambda name, r: None)
+    monkeypatch.setattr(eng, "_wait_for_ssh", lambda *a: 0.0)
+    eng.start_instance("a")
+    moved = eng._read_runtime("a")
+    assert moved.ssh_port != old
+    assert (moved.qmp_port, moved.vnc_port) == (runtime.qmp_port, runtime.vnc_port)
+
+
 def test_a_port_a_process_holds_is_still_called_in_use():
     import socket
 
@@ -875,7 +919,9 @@ def test_wait_for_port_free_still_refuses_a_port_someone_else_genuinely_holds():
         assert wait_for_port_free(held.getsockname()[1], timeout=0.2) is False
 
 
-def test_runtime_allocation_gives_three_distinct_ports_in_range(eng, settings):
+def test_runtime_allocation_gives_three_distinct_ports_in_range(monkeypatch, eng, settings):
+    # Windows may have set aside the whole pool on the computer running this.
+    monkeypatch.setattr("kurukuru.engines.ports._bind_error", lambda port, host: None)
     runtime = eng._allocate_runtime("web", cpus=1, memory="1G")
 
     assert settings.qemu_ssh_port_min <= runtime.ssh_port <= settings.qemu_ssh_port_max

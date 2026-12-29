@@ -78,6 +78,17 @@ _RESERVED_HELP = (
 )
 
 
+#: Added to a pool's ports to get its spare: 2200 becomes 22200. A block Windows
+#: takes is 100 ports wide and they come in runs, so one next to the pool could be
+#: gone as well.
+_SPARE_OFFSET = 20000
+_SPARE_SIZE = 800
+
+
+def is_reserved_by_windows(port: int, host: str = _BIND_HOST) -> bool:
+    return _is_reserved(_bind_error(port, host))
+
+
 def _is_reserved(exc: OSError | None) -> bool:
     return getattr(exc, "winerror", None) == _WSAEACCES
 
@@ -137,6 +148,10 @@ def allocate_port(
 
     Deterministic (lowest-first) rather than random so a fresh host hands out
     2200, 2201, ... — predictable ports make the live SSH story friendlier.
+
+    If Windows has set aside what is left of the range, a port comes from the
+    spare one instead: that can last until the computer restarts, and no VM could
+    be launched until then (DECISIONS #97).
     """
     if low > high:
         raise PortAllocationError(f"Invalid port range {low}-{high}")
@@ -149,6 +164,14 @@ def allocate_port(
         if error is None:
             return port
         refused_by_windows += _is_reserved(error)
+    if refused_by_windows:
+        first = low + _SPARE_OFFSET
+        for port in range(first, min(first + _SPARE_SIZE, 65536)):
+            if port not in taken and _bind_error(port, host) is None:
+                logger.warning(
+                    "Windows has reserved the ports %d-%d; using %d", low, high, port
+                )
+                return port
     message = (
         f"No free port in range {low}-{high} "
         f"({len(taken)} held for existing instances"

@@ -53,6 +53,7 @@ from kurukuru.engines.images import BaseImageError, ensure_base_image
 from kurukuru.engines.ports import (
     PortAllocationError,
     allocate_port,
+    is_reserved_by_windows,
     is_port_free,
     wait_for_port_free,
     why_unavailable,
@@ -1219,6 +1220,11 @@ class QemuEngine(ComputeEngine):
         # that transient window apart from a different process genuinely
         # owning the port now; this can, because a real conflict still fails
         # after qemu_port_release_timeout_seconds.
+        #
+        # A port Windows has set aside since is the exception. Nobody owns it,
+        # nothing here can free it, and only a restart of the computer might, so
+        # the choice is a new port or a VM that will not start.
+        self._leave_reserved_ports(name, runtime)
         for label, port in (("SSH", runtime.ssh_port), ("QMP", runtime.qmp_port), ("VNC", runtime.vnc_port)):
             if not wait_for_port_free(
                 port, timeout=self._settings.qemu_port_release_timeout_seconds
@@ -1848,6 +1854,32 @@ class QemuEngine(ComputeEngine):
             )
             self._write_runtime(name, runtime)
         return runtime
+
+    def _leave_reserved_ports(self, name: str, runtime: InstanceRuntime) -> None:
+        """Give a stopped VM new ports for those Windows has set aside."""
+        s = self._settings
+        pools = {
+            "ssh_port": (s.qemu_ssh_port_min, s.qemu_ssh_port_max),
+            "qmp_port": (s.qemu_qmp_port_min, s.qemu_qmp_port_max),
+            "vnc_port": (s.qemu_vnc_port_min, s.qemu_vnc_port_max),
+        }
+        with self._runtime_lock:
+            for field, (low, high) in pools.items():
+                port = getattr(runtime, field)
+                if not is_reserved_by_windows(port):
+                    continue
+                taken = self._reserved_ports(exclude=name) | {
+                    getattr(runtime, other) for other in pools
+                }
+                try:
+                    setattr(runtime, field, allocate_port(low, high, reserved=taken))
+                except PortAllocationError as exc:
+                    raise ComputeEngineError(f"Cannot start '{name}': {exc}") from exc
+                self._write_runtime(name, runtime)
+                logger.warning(
+                    "Windows has reserved %s %d of '%s'; moved to %d",
+                    field, port, name, getattr(runtime, field),
+                )
 
     def _require_runtime(self, name: str) -> InstanceRuntime:
         runtime = self._read_runtime(name)

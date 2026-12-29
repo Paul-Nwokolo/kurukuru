@@ -4844,6 +4844,24 @@ launched from the form. The continuing was run against a real local server that 
 every connection after 9 MB: 40 MB arrived in five pieces, unchanged. It has not yet been
 seen on a real mirror. Nothing here has run on Linux.
 
+## 97. Another port is used when Windows has reserved ours
+
+**Context.** Windows sets aside blocks of ports for Hyper-V and WSL. This was known
+to hit single ports. On 2026-12-29 it took 2180 to 2379 in the middle of a session,
+with no restart: the whole pool SSH ports come from. No VM could be launched, and no
+stopped one started, until the computer was restarted.
+
+**Decision.** When the rest of a pool is reserved by Windows, take a port from a
+spare pool 20000 higher (2200 becomes 22200). Blocks are 100 ports wide and came in
+runs, so ports next to the pool are not safer.
+
+**A stopped VM whose port was reserved gets a new one when it starts**, although ports
+are otherwise kept for life so that a copied SSH command goes on working. Nothing
+holds that port and nothing we do frees it; the command would not work anyway. A port
+that another *program* holds is still refused, because that can be put right.
+
+**Not covered:** a port forward you added yourself, on a port Windows then reserves.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on
