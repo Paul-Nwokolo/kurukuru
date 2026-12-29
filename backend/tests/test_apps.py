@@ -294,3 +294,13 @@ def test_wait_waits_for_the_app_as_well(cli, monkeypatch, state, code):  # noqa:
         assert "could not be set up" in result.output
         # Only root can read that log.
         assert "sudo tail" in result.output
+
+
+def test_wordpress_admin_address_is_served_and_checked():
+    """Without its own DirectoryIndex, /wp-admin/ redirects to itself: Apache looks
+    for index.html first and FallbackResource answers for it. Setup checks the
+    address it tells people to open, not only the sign-in page."""
+    script = get_app("wordpress").script
+    directory = script[script.index("<Directory $site>"):script.index("</Directory>")]
+    assert "DirectoryIndex index.php\n" in directory
+    assert "http://localhost:8080/wp-admin/" in script
