@@ -211,6 +211,10 @@ Its files, the sign-in and the event history were all there, and it could be
 stopped, snapshotted and started again. A copy of the old database was kept in
 `backups`.
 
+For 0.3.0, the same was done with a 0.2.0 build, once, on Windows 11 and before the
+version was raised. The VM kept running, a snapshot made by 0.2.0 could be restored,
+and Debian machines and `kurukuru up` worked on the upgraded data.
+
 ### Upgrading from a pre-Kurukuru install
 
 If you used this when it was called *Local IaaS*, your data is in
