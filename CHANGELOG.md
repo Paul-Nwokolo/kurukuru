@@ -52,6 +52,10 @@ Design decisions behind these changes are recorded in
   Windows 10.
 - **Machines launched at the same moment could be given the same ports**, and the
   second one failed to boot.
+- **On Windows, no VM could be launched, or a stopped one started, after Windows
+  had set aside the ports Kurukuru uses for SSH**, until the computer was
+  restarted. Another port is used instead
+  ([DECISIONS #97](docs/DECISIONS.md)).
 - **An image download that is cut off carries on from where it stopped**, instead
   of failing the launch and starting from nothing the next time.
 - **Machines launched together on a new install each downloaded the base image**,
