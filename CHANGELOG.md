@@ -13,6 +13,8 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-29
+
 ### Added
 
 - **Linux is supported: Ubuntu 26.04 with KVM.** Install with pipx, and
@@ -668,6 +670,7 @@ model is in [docs/SECURITY.md](docs/SECURITY.md).
 - **The installer is unsigned.** Windows SmartScreen will warn on first run.
   See the README for what the warning says and how to proceed.
 
+[0.3.0]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.2.0
 [0.1.5]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.1.5
 [0.1.4]: https://github.com/Paul-Nwokolo/kurukuru/releases/tag/v0.1.4
