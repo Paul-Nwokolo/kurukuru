@@ -4862,6 +4862,34 @@ that another *program* holds is still refused, because that can be put right.
 
 **Not covered:** a port forward you added yourself, on a port Windows then reserves.
 
+## 98. Several machines in one file, made of ordinary calls
+
+**Context.** Anything with a database and a web server took a script of launches.
+
+**Decision.** `kurukuru up` reads `kurukuru.yaml` and makes the calls anyone could
+make. The file is not stored, and there is no "stack" in the database, so what exists
+is what `ls` says and `up` only fills in what is missing.
+
+- **A machine that exists is never changed to match the file**, only compared.
+  Applying a change could mean destroying a disk, which is not something to do on the
+  way past.
+- **`down` stops; `--remove` destroys.** Elsewhere "down" throws machines away. Here
+  they have disks people keep things on.
+- **A project for each file** is what makes `down --remove` safe: it cannot reach a
+  machine of the same name made by hand, and `up` refuses to adopt one.
+- **Values are read as text**, not as YAML's types, in which `2222:22` is 133342.
+
+**Machines reach each other through the host.** Guests on QEMU's user-mode network
+cannot see each other, and a shared one needs a driver or administrator rights. Each
+can reach the host's forwarded ports at 10.0.2.2, so the others' names are written
+into its `/etc/hosts` with that address. It costs one rule to remember: the port is
+the one on the host.
+
+**Measured** on the Windows laptop, one run: PostgreSQL on Ubuntu, nginx on Debian and a
+Fedora machine from one file. Debian used the database by its name, Fedora opened the web
+page by its name, and this computer opened it too. All of that worked again after `down`
+and `up`. A second `up` with everything running took 0.7 s and changed nothing.
+
 ## Known limitations
 
 - **Nothing is code-signed, and there is no date for it.** SmartScreen warns on

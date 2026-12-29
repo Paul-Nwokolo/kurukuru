@@ -1198,6 +1198,8 @@ class Instance(InstanceBase, table=True):
     #: and how its setup went. Null for an instance launched without one.
     app: str | None = Field(default=None)
     app_state: str | None = Field(default=None)
+    #: As in :class:`InstanceCreate`, separated by spaces.
+    peers: str | None = Field(default=None)
 
 
 class InstanceCreate(InstanceBase):
@@ -1268,6 +1270,18 @@ class InstanceCreate(InstanceBase):
     user_data: str | None = None
     #: A ready-made app to set up on first boot; see ``GET /apps``.
     app: str | None = None
+    #: Names of other machines this one can use as hostnames. Each leads to this
+    #: computer, where the other's port forwards are (DECISIONS #98).
+    peers: list[str] | None = Field(default=None, max_length=64)
+
+    @field_validator("peers")
+    @classmethod
+    def validate_peers(cls, v: list[str] | None) -> list[str] | None:
+        # They are written into a shell command in the guest.
+        for name in v or []:
+            if not INSTANCE_NAME_PATTERN.match(name):
+                raise ValueError(f"'{name}' is not an instance name")
+        return v
     #: Boot media (filename within iso_dir). Setting this makes an ISO instance.
     iso: str | None = None
     #: Image to back the disk with; None means the built-in Ubuntu cloud image.

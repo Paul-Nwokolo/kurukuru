@@ -201,6 +201,8 @@ is in [docs/PORTABILITY.md](docs/PORTABILITY.md).
   `--json` on every read command and a documented exit-code table. See below.
 - **SSH key pairs** — import your own or generate one, and choose which go on an
   instance. The orchestrator's key remains the default.
+- **Several machines from one file** — describe them in `kurukuru.yaml` and run
+  `kurukuru up`. They find each other by name; `kurukuru down` stops them.
 - **Ready-made apps** — launch a machine with Docker, PostgreSQL, WordPress or a
   small Kubernetes already set up, and be told when it is ready and how to use it.
 - **Custom user-data** — supply your own cloud-config; it is merged with the
