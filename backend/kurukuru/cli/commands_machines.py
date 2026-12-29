@@ -355,7 +355,7 @@ def up(
     for machine, row in zip(wanted.machines, rows, strict=True):
         ready = attempt(machine.name, lambda: wait_for_instance(
             client, out, row["id"], targets={"Running"}, timeout=left(),
-            label=f"Launching {machine.name}"))
+            label=f"Waiting for {machine.name}"))
         if ready is None:
             continue
         running.append((machine, ready))

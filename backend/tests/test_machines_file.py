@@ -76,6 +76,7 @@ def test_up_again_changes_nothing(cli, shop):  # noqa: F811
     before = rows(cli)
     result = cli("up")
     assert result.exit_code == 0, result.output
+    assert "aunching" not in result.output, "nothing was launched"
     assert {n: r["id"] for n, r in rows(cli).items()} == {n: r["id"] for n, r in before.items()}
     assert len(forwards(cli, "web")) == 2
 
