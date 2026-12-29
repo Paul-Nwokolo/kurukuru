@@ -1649,14 +1649,21 @@ that machine, in `/srv/kurukuru/logs/0.2.0/windows/`.
 - The display timeout was shortened from 10 minutes to 1 to save time.
 - The install ran in one QEMU process from start to desktop, so both of Setup's
   restarts recovered by themselves again.
-- **Not covered:** a guest at its lock screen, Windows Server, a guest with unsaved
-  work open, and WHPX.
+- **A locked guest, and one with unsaved work open, are still killed**, 3 of 3 each
+  with the fix, by `kurukuru stop`. With nobody signed in it shuts down cleanly, 6 of
+  6. The logout and reboot were not tried in those states; they use the same code
+  with a shorter wait. Finding 45.
+- **Not covered:** Windows Server, and WHPX.
 
 44. **A Windows guest with its display off ignores the first request to shut
     down** — **breaks** the clean shutdown of every idle Windows VM — *fixed in #24,
     DECISIONS #95*. The power button press wakes the display and does nothing else.
     Five seconds later the desktop was back and the guest still up, 3 of 3. A second
     press then shut it down, 3 of 3.
+45. **A locked Windows guest ignores every request to shut down**, and one with
+    unsaved work open does not finish — **breaks** the clean shutdown, *not fixed*.
+    Both are killed when the wait runs out: DECISIONS #95 has the measurements.
+    Unlock the guest and save its work, or shut it down from inside, first.
 
 ## Guiding rule, and where it was applied
 
