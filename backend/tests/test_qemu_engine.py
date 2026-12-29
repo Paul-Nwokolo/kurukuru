@@ -776,6 +776,30 @@ def test_a_live_listener_is_never_free(reuses):
         assert is_port_free(held.getsockname()[1]) is False
 
 
+def test_the_backend_starts_again_while_its_old_connections_fade():
+    """A followed event stream open across a service restart kept the backend down
+    for 67 s: `serve` took the TIME_WAIT for another program."""
+    from kurukuru.cli.serve import _refuse_if_port_unusable
+
+    _refuse_if_port_unusable(HOST_IP, _leave_time_wait(listener_reuses_address=True))
+
+
+@pytest.mark.parametrize("reuses", [True, False])
+def test_the_backend_still_refuses_a_port_something_listens_on(reuses):
+    import socket
+
+    from kurukuru.cli.errors import CliError
+    from kurukuru.cli.serve import _refuse_if_port_unusable
+
+    with socket.socket() as held:
+        if reuses:
+            held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        held.bind((HOST_IP, 0))
+        held.listen(1)
+        with pytest.raises(CliError, match="already listening"):
+            _refuse_if_port_unusable(*held.getsockname())
+
+
 class _ReservedSocket:
     """A bind refused the way Windows refuses one in an excluded port range.
     Faked because which ranges exist changes at every reboot."""
