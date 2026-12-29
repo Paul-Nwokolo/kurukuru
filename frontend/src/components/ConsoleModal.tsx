@@ -12,6 +12,7 @@ import type RFB from '@novnc/novnc'
 import {
   CONSOLE_CLOSE,
   apiErrorMessage,
+  apiErrorStatus,
   consoleWsUrl,
   createConsoleTicket,
   type Instance,
@@ -91,7 +92,7 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
       autoReconnectCountRef.current = 0 // a real connection earns a fresh budget
       rfb?.focus() // otherwise keystrokes go to the page, not the guest
     }
-    const onDisconnect = () => {
+    const retryLater = (): boolean => {
       // The backend agreeing the instance is still Running is what makes this
       // worth retrying automatically rather than dumping the user on a manual
       // button: a genuine stop/terminate/error already shows up as a status
@@ -104,8 +105,12 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
         reconnectTimer = window.setTimeout(() => {
           if (!cancelled) setAttempt((n) => n + 1)
         }, AUTO_RECONNECT_DELAY_MS)
-        return
+        return true
       }
+      return false
+    }
+    const onDisconnect = () => {
+      if (retryLater()) return
       setPhase('disconnected')
       setDetail(explainClose(closeInfoRef.current))
     }
@@ -135,6 +140,10 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
         ticket = await createConsoleTicket(instanceId)
       } catch (err) {
         if (cancelled) return
+        // No status means nothing answered: the backend is most likely still
+        // restarting, which is what dropped the console in the first place. A
+        // refusal has a status, and asking again would not change it.
+        if (apiErrorStatus(err) === undefined && retryLater()) return
         setPhase('disconnected')
         setDetail(apiErrorMessage(err))
         return
@@ -224,16 +233,30 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
-  const panelRef = useRef<HTMLDivElement>(null)
+  // The whole page goes fullscreen, not only this panel. While a mouse button is
+  // down noVNC covers the page with an invisible element, and a fullscreen panel
+  // hides that element from the release that should remove it: the next click
+  // after leaving fullscreen went to it instead of to the guest.
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen()
-    else void panelRef.current?.requestFullscreen()
+    else void document.documentElement.requestFullscreen()
   }, [])
+
+  // Closing the console leaves fullscreen too, or the dashboard would keep it.
+  const open = instance !== null
+  useEffect(() => {
+    if (!open) return
+    return () => {
+      if (document.fullscreenElement) void document.exitFullscreen()
+    }
+  }, [open])
 
   if (!instance) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface/90 p-4 backdrop-blur-sm">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-surface/90 backdrop-blur-sm ${fullscreen ? '' : 'p-4'}`}
+    >
       {/*
         The one screen that should feel like hardware.
 
@@ -243,8 +266,7 @@ export function ConsoleModal({ instance, onClose }: ConsoleModalProps) {
         connection state. Everywhere else is a document; this is a monitor.
       */}
       <div
-        ref={panelRef}
-        className="relative flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-border bg-surface-sunken shadow-[var(--shadow-overlay)]"
+        className={`relative flex h-full w-full flex-col overflow-hidden bg-surface-sunken ${fullscreen ? '' : 'max-w-6xl rounded-lg border border-border shadow-[var(--shadow-overlay)]'}`}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2">
           <div className="flex items-center gap-2.5">
