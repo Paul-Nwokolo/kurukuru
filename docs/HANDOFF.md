@@ -6,7 +6,7 @@ they share. Read it first. Before stopping, rewrite it (do not append) and push.
 
 **This repository is public: no names, addresses, passwords or tokens.**
 
-_Updated 2026-12-29, on the Linux laptop._
+_Updated 2026-12-29, on the Windows laptop._
 
 ## Now
 
@@ -18,16 +18,44 @@ _Updated 2026-12-29, on the Linux laptop._
   `git switch main && git pull`, then a new branch. Do not commit to
   `phase-20-0.1.6`.
 
+## 0.3.0 is the launch release
+
+The maintainer wants 0.3.0 to carry as much as is reasonable, because the public
+announcement and its videos will point at it. The list is closed: after these,
+only fixes. Nobody tags or releases it but the maintainer.
+
+1. Debian and Fedora beside Ubuntu, downloaded and verified. _Windows laptop._
+2. Several machines described in one file. _Windows laptop._
+3. Linux as a supported host. _Linux laptop_, see below.
+4. ~~The Windows guest that ignores a stop~~ (#24), done.
+
+**For the Linux laptop, in this order.** Each is one run on KVM unless it fails;
+write results in PORTABILITY.md under "0.3.0 on bare metal", and fix what breaks.
+
+1. ~~Item 1 step 4 with #24~~, done.
+2. `kurukuru launch NAME --app docker --wait`, then `postgresql`, `wordpress` and
+   `kubernetes`. The steps each prints must work as written.
+3. `kurukuru cp` both ways, a file and a folder; `kurukuru events --follow`.
+4. A pipx install of 0.2.0 with a running VM, upgraded to a wheel built from
+   `main`: the VM must still be there and usable.
+5. Then open the pull request that says Linux is supported: README, INSTALL-LINUX,
+   ROADMAP and the classifiers in `pyproject.toml`. Name only what was tested, by
+   distribution and version. If something above fails and cannot be fixed, say
+   that here and leave the claim out.
+
+When `feat/more-systems` is pushed as a pull request, launch a Debian and a Fedora
+machine from it too.
+
 ## Who is doing what
 
 Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | The ready-made apps (`docker`, `postgresql`, `wordpress`, `kubernetes`) and `kurukuru cp`, on Linux | A small Kubernetes as a ready-made app |
-| Branch | `docs/apps-on-linux` | `feat/kubernetes-app` |
-| Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress as a ready-made app (#22) |
-| After that | LINUX_LAPTOP_TESTS items 5 to 7 | More systems to choose from (ROADMAP, After 0.2.0, item 2) |
+| Now | The ready-made apps (`docker`, `postgresql`, `wordpress`, `kubernetes`) and `kurukuru cp`, on Linux | More systems to choose from: Debian and Fedora |
+| Branch | `docs/apps-on-linux` | `feat/more-systems` |
+| Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8) | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress (#22) and a small Kubernetes (#23) as ready-made apps |
+| After that | LINUX_LAPTOP_TESTS items 5 to 7 | Several machines from one file, on `feat/machines-file` |
 | Only this laptop edits | `docs/PORTABILITY.md`, `docs/LINUX_LAPTOP_TESTS.md`, `backend/kurukuru/linux_*.py`, `backend/tests/test_cli.py` | `docs/INSTALL.md`, the installer and its build scripts in `tools/`, the memory wording in Settings and `doctor` |
 
 Shared by both, so keep edits small and pull first: this file, `CHANGELOG.md`,
