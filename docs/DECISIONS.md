@@ -4792,7 +4792,22 @@ know whether the display is off. **Not Linux guests**: nothing showed they need 
 A second press that cannot be delivered is ignored, because the likely reason is
 that the guest has just powered off.
 
-**Not measured:** WHPX, Windows Server, and a guest at its lock screen.
+**It does not help a locked guest, or one with unsaved work.** Measured later, on
+the same guest with this change:
+
+| | Result |
+|---|---|
+| Nobody signed in, display on or off | Off by itself after 10 to 23 s, 6 of 6 |
+| Locked, display off | **Killed after 90 s, 3 of 3** |
+| Locked, display on, five presses 6 s apart | Still running, 1 of 1 |
+| Notepad open with unsaved text | **Killed after 90 s, 3 of 3** |
+
+A locked Windows ignores the power button however often it is pressed. With unsaved
+work it stops at "This app is preventing shutdown" and waits for somebody to choose
+"Shut down anyway". Neither is solved here. The QEMU guest agent, which asks Windows from
+the inside, is the likely way, and needs installing in the guest.
+
+**Not measured:** WHPX and Windows Server.
 
 ## Known limitations
 

@@ -153,7 +153,12 @@ and then kills them, which for a VM is a power cut.
 120 seconds. It asks first, and uses `sudo` to write one file, for your account
 only: `/etc/systemd/system/user@<your uid>.service.d/zz-kurukuru.conf`. The cost
 is that a VM that will not shut down can delay a logout or reboot by up to two
-minutes. `kurukuru service status` warns while the limit is too short. To undo it:
+minutes. `kurukuru service status` warns while the limit is too short.
+
+A Windows VM that is **locked**, or has **unsaved work** open, does not shut down when
+asked, and is still killed at the end of the wait. Shut it down from inside first.
+
+To undo the longer limit:
 
 ```bash
 sudo rm /etc/systemd/system/user@$(id -u).service.d/zz-kurukuru.conf
