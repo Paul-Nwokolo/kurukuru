@@ -43,6 +43,7 @@ from kurukuru.engines.qemu import (
     QemuEngine,
     guest_profile,
 )
+from kurukuru.engines.qmp import QmpError
 from kurukuru.engines.seed import VOLUME_LABEL, build_meta_data, build_seed_iso, read_seed_file
 from kurukuru.models import InstanceStatus
 
@@ -994,6 +995,88 @@ def test_engine_seed_matches_the_generated_cloud_init(eng, tmp_path: Path, monke
 
     assert get_settings().default_vm_user in document
     assert "ssh_authorized_keys" in document
+
+
+# --------------------------------------------------------------------------- #
+# Graceful stop
+# --------------------------------------------------------------------------- #
+class _Guest:
+    """A VM on a fake clock that powers off ``off_after`` seconds after the
+    ``needs``-th press of its power button, or never."""
+
+    def __init__(self, monkeypatch, *, needs: int, off_after: float = 3.0, fail_press: int = 0):
+        self.now, self.presses, self.off_at, self.killed = 0.0, [], None, False
+        self.needs, self.off_after, self.fail_press = needs, off_after, fail_press
+        monkeypatch.setattr("kurukuru.engines.qemu.time.monotonic", lambda: self.now)
+        monkeypatch.setattr("kurukuru.engines.qemu.time.sleep", self._sleep)
+        monkeypatch.setattr("kurukuru.engines.qemu.system_powerdown", self._press)
+        monkeypatch.setattr("kurukuru.engines.qemu.pid_alive", lambda pid: self.alive)
+        monkeypatch.setattr(QemuEngine, "_force_off", self._force_off)
+
+    @property
+    def alive(self) -> bool:
+        return self.off_at is None or self.now < self.off_at
+
+    def _sleep(self, seconds):
+        self.now += seconds
+
+    def _press(self, host, port):
+        self.presses.append(self.now)
+        if len(self.presses) == self.fail_press:
+            raise QmpError("connection refused")
+        if len(self.presses) == self.needs:
+            self.off_at = self.now + self.off_after
+
+    def _force_off(self, name, runtime):
+        self.killed = True
+
+
+def test_a_windows_guest_with_its_display_off_is_asked_twice(eng, monkeypatch):
+    """The first press only wakes the display (DECISIONS #95)."""
+    eng._write_runtime("win", _runtime(pid=1234, guest_os="windows"))
+    guest = _Guest(monkeypatch, needs=2)
+    eng.stop_instance("win")
+
+    assert guest.presses == [0.0, 5.0]
+    assert not guest.killed
+    assert eng._read_runtime("win").pid is None
+
+
+def test_a_guest_that_is_off_within_five_seconds_is_asked_once(eng, monkeypatch):
+    eng._write_runtime("win", _runtime(pid=1234, guest_os="windows"))
+    guest = _Guest(monkeypatch, needs=1)
+    eng.stop_instance("win")
+
+    assert guest.presses == [0.0]
+    assert not guest.killed
+
+
+def test_a_windows_guest_that_never_answers_is_asked_twice_then_killed(eng, monkeypatch, settings):
+    eng._write_runtime("win", _runtime(pid=1234, guest_os="windows"))
+    guest = _Guest(monkeypatch, needs=99)
+    eng.stop_instance("win")
+
+    assert len(guest.presses) == 2
+    assert guest.killed and guest.now == settings.qemu_shutdown_timeout_seconds
+
+
+def test_a_second_press_that_is_not_delivered_does_not_fail_the_stop(eng, monkeypatch):
+    """The guest can power off between the check and the press."""
+    eng._write_runtime("win", _runtime(pid=1234, guest_os="windows"))
+    guest = _Guest(monkeypatch, needs=1, off_after=6.0, fail_press=2)
+    eng.stop_instance("win")
+
+    assert len(guest.presses) == 2
+    assert not guest.killed
+
+
+def test_a_linux_guest_is_still_asked_once(eng, monkeypatch):
+    eng._write_runtime("web", _runtime(pid=1234))
+    guest = _Guest(monkeypatch, needs=1, off_after=20.0)
+    eng.stop_instance("web")
+
+    assert guest.presses == [0.0]
+    assert not guest.killed
 
 
 # --------------------------------------------------------------------------- #

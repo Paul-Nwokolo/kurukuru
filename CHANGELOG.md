@@ -41,6 +41,10 @@ Design decisions behind these changes are recorded in
 
 ### Fixed
 
+- **Stopping a Windows VM that had been idle killed it instead of shutting it
+  down.** Once Windows has turned its display off, after 10 minutes by default, the
+  first request only wakes it. It is now asked a second time. Measured on Linux with
+  Windows 10.
 - **Machines launched at the same moment could be given the same ports**, and the
   second one failed to boot.
 - **A date or number that cannot be read in user-data, such as `2026-13-45`, or
