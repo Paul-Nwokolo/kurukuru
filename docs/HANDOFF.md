@@ -6,7 +6,7 @@ they share. Read it first. Before stopping, rewrite it (do not append) and push.
 
 **This repository is public: no names, addresses, passwords or tokens.**
 
-_Updated 2026-12-29, on the Linux laptop._
+_Updated 2026-12-30, on the Windows laptop._
 
 ## Now
 
@@ -36,10 +36,20 @@ features. Nobody tags or releases but the maintainer. What it carried:
 A fix from the Linux tests is in too (#34): the backend starts again at once when
 something was connected as it stopped.
 
-**On the Linux laptop:** the launch videos, on 0.3.0 as released. The first, which
-introduces Kurukuru, is made and waits for the maintainer to approve it. The
-maintainer carries the kit and the finished files between the laptops by hand: **video
-files and the kit do not go in this repository.**
+**The launch videos**, on 0.3.0 as released. The introduction is public on YouTube,
+Instagram and TikTok since 2026-12-30. The order after it:
+
+| Video | Made on | State |
+|---|---|---|
+| How to get started, on Windows | Windows laptop | being made; replaces "Your first machine" |
+| A cloud on your own PC | Windows laptop | made; posted after the one above |
+| WordPress on your PC | **Linux laptop** | next to make: launch form, WordPress, "Ready", open it, write a post |
+| A database you can throw away; three servers from one file | not taken | claim one here first |
+
+"Why it is called Kurukuru" is dropped: the introduction says it. Two or three videos a
+week. The maintainer carries the kit and the finished files between the laptops by hand:
+**video files and the kit do not go in this repository.**
+
 **Next, on the Windows laptop:** uploading each video once the maintainer approves it,
 and the Microsoft Store package. The Store name is not reserved yet: Partner Center shows
 an error on Microsoft's side.
@@ -50,7 +60,7 @@ Both laptops work at the same time. Take only what is in your own column.
 
 | | Linux laptop | Windows laptop |
 |---|---|---|
-| Now | Nothing claimed. The introduction video is made from the kit's `BRIEF.md`: 31.6 s, with a cover and a caption, in a folder `video-00` that the maintainer carries over. Nothing is posted from this laptop. Earlier: LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found and fixed, in #39 (a container's memory limit) and #40 (the browser console, on every host; since tried on Windows, results below). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | Uploading approved videos, and the Microsoft Store package. The second video is made. The console fixes of #40 are tested on Windows, and the one that needed more is merged (#43, results below) |
+| Now | The WordPress video, in the style of the kit's `BRIEF.md`, back in a folder `video-wordpress` with a cover and a caption. A how-to may show the dashboard, which the introduction could not. Nothing is posted from this laptop. Earlier: LINUX_LAPTOP_TESTS item 7, the smaller checks, is done: three faults found and fixed, in #39 (a container's memory limit) and #40 (the browser console, on every host; since tried on Windows, results below). Measured: the QEMU guest agent does stop a locked Windows guest, and one with unsaved work. Not built: proposal in ROADMAP | The getting-started video, uploading approved videos, and the Microsoft Store package. The console fixes of #40 are tested on Windows, and the one that needed more is merged (#43, results below) |
 | Branch | none | none |
 | Done | Items 1 to 4 run. All pass, item 1 with the fixes of #10 and #24; written up in PORTABILITY.md, "0.2.0 on bare metal". State directory closed to other accounts (#7). `auth init` for a second install, and the two tests that read the real service (#8). The four ready-made apps and `kurukuru cp` work on Linux; found and fixed WordPress's admin address looping, which affects every host | ROADMAP items 4, one-line install (#5), and 5, memory use in words (#6). README and PyPI page brought up to date. A 0.1.5 install with a running VM taken over by `main`: 13 of 13 checks, one run, without the installer. 0.2.0 and 0.3.0 released. Mistakes in user-data found before launch (#16). Live events (#17). Claude Code plugin (#18). Ports for machines launched together (#19). Ready-made apps, Docker and PostgreSQL (#20). Kurukuru runs as a Microsoft Store package, one run; whether Smart App Control accepts one is not known (DECISIONS #94). WordPress (#22) and a small Kubernetes (#23) as ready-made apps |
 | After that | LINUX_LAPTOP_TESTS items 5 and 6. Item 5 needs Windows Server media, item 6 a Windows 11 ISO and `swtpm` | Fixes for whatever people report on 0.3.0 |
@@ -118,6 +128,5 @@ with Ctrl-Break, which ends it cleanly.
 
 ## Waiting for the maintainer
 
-- Approving each video before it is posted. The introduction video is ready to watch, and
-  goes out before "A cloud on your own PC".
+- Approving each video before it is posted.
 - macOS has never been run. It needs a Mac to test on before anything is claimed.
