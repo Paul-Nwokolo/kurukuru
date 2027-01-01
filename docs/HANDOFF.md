@@ -43,8 +43,8 @@ Instagram and TikTok since 2026-12-30. The order after it:
 |---|---|---|
 | How to get started, on Windows | Windows laptop | public since 2027-01-01 |
 | A cloud on your own PC | Windows laptop | made; posted after the one above |
-| Run your own cloud, no commands: dashboard only | Windows laptop | being made |
-| WordPress on your PC: dashboard and website only | Windows laptop, moved from the Linux one | being made |
+| Run your own cloud, no commands: dashboard only | Windows laptop | made; waits for the maintainer's approval |
+| WordPress on your PC: dashboard and website only | Windows laptop, moved from the Linux one | made; waits for the maintainer's approval |
 | A database you can throw away; three servers from one file | not taken | claim one here first |
 
 "Why it is called Kurukuru" is dropped: the introduction says it. Two or three videos a
